@@ -280,7 +280,8 @@ export class WorkflowRunManager {
   private readonly notifier: Notifier;
   private publicBaseUrl?: string;
   private readonly detachIo?: DetachedRunnerIo;
-  private runningCount = 0;
+  private activeCount = 0;
+  private readonly activeDrivers = new Set<Promise<void>>();
 
   constructor(options: RunManagerOptions) {
     this.host = options.host;
@@ -333,7 +334,7 @@ export class WorkflowRunManager {
     const text = input.trim();
     if (!text) return { ok: false, error: "input is required" };
 
-    if (this.maxConcurrent > 0 && this.runningCount >= this.maxConcurrent) {
+    if (this.maxConcurrent > 0 && this.activeCount >= this.maxConcurrent) {
       throw new TooManyRuns(this.maxConcurrent);
     }
 
@@ -365,18 +366,42 @@ export class WorkflowRunManager {
     // The whole-workflow wall-clock timer is armed in drive() once the run
     // leaves the queue, so time spent waiting for a slot doesn't count.
     this.runs.set(run.id, run);
-    // Count against maxConcurrent only while executing. Queued runs (waiting
-    // on the shared live-run slot) must not shrink the effective limit.
-    if (!run.queued) {
-      this.runningCount += 1;
-    }
-    void this.drive(run, spec, {
+    this.activeCount += 1;
+    const driver = this.drive(run, spec, {
       freshCache: opts?.freshCache ?? false,
       freshWorktrees: opts?.freshWorktrees ?? false,
       maxParallel: opts?.maxParallel,
       seed: opts?.seed,
+    }).finally(() => {
+      this.activeDrivers.delete(driver);
     });
+    this.activeDrivers.add(driver);
     return { ok: true, runId: run.id };
+  }
+
+  /**
+   * Abort every in-flight manager-owned run and wait (up to `timeoutMs`) for
+   * their `drive()` loops to tear down child process groups and persist
+   * canceled state before the host process exits.
+   */
+  async cancelAllAndDrain(timeoutMs = 3_500): Promise<void> {
+    for (const run of this.runs.values()) {
+      if (run.settled) continue;
+      run.controller.abort();
+    }
+    if (this.activeDrivers.size === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.allSettled([...this.activeDrivers]),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /**
@@ -827,10 +852,6 @@ export class WorkflowRunManager {
     let publisher: LiveRunPublisher | undefined;
     let disposeCancelWatch: (() => void) | undefined;
     let disposeControlWatch: (() => void) | undefined;
-    // True once this run holds a runningCount slot (executing, not merely queued).
-    // Without liveRuns, start() already counted us (queued starts false) so this
-    // begins true; with liveRuns we count only after acquireRunSlot succeeds.
-    let holdsRunningSlot = !run.queued;
     try {
       // Mirror the run into the shared live-run registry (cross-UI attach) and
       // wait for a queue slot so parallel runs don't collide over the cache
@@ -869,9 +890,6 @@ export class WorkflowRunManager {
           run.status = "canceled";
           return;
         }
-        // Now executing — count against maxConcurrent.
-        this.runningCount += 1;
-        holdsRunningSlot = true;
         publisher = createLiveRunPublisher(this.liveRuns, run.id);
       }
       run.queued = false;
@@ -986,9 +1004,7 @@ export class WorkflowRunManager {
       run.pendingInputs.clear();
       disposeCancelWatch?.();
       disposeControlWatch?.();
-      if (holdsRunningSlot) {
-        this.runningCount = Math.max(0, this.runningCount - 1);
-      }
+      this.activeCount = Math.max(0, this.activeCount - 1);
       run.endedAt = Date.now();
       // The outcome is resolved now; lock out cancellation synchronously before
       // any async persistence below, so a cancel arriving mid-persist can't

@@ -404,7 +404,7 @@ export async function runWorkflowCommand(
   const outputPaths = Object.keys(options.outputPaths).length > 0 ? options.outputPaths : undefined;
 
   const templateWarnings = lintTemplateRefs(spec);
-  for (const w of templateWarnings) out(`warn: ${w}\n`);
+  for (const w of templateWarnings) (options.json ? err : out)(`warn: ${w}\n`);
 
   // Agentless workflows (only distributors / consolidators / gates) never spawn
   // a CLI, so skip the doctor + catalog refresh — they would otherwise spawn
@@ -528,6 +528,7 @@ export async function runWorkflowCommand(
   if (options.detach) {
     return spawnDetachedRun({
       spec,
+      carrySpec: Boolean(options.retargetAgent),
       name,
       input: trimmedInput,
       params,
@@ -657,6 +658,8 @@ interface SpawnDetachedRunOptions {
   name: string;
   input: string;
   params?: Record<string, string | number | boolean>;
+  /** Persist the resolved spec in launch metadata (e.g. when `--retarget-agent` modified it). */
+  carrySpec?: boolean;
   forceFresh: boolean;
   seed?: Map<string, StepResult>;
   approveAll: boolean;
@@ -719,6 +722,7 @@ async function spawnDetachedRun(options: SpawnDetachedRunOptions): Promise<numbe
         workflow: options.name,
         input: options.input,
         params: options.params,
+        spec: options.carrySpec ? options.spec : undefined,
         fresh: options.forceFresh || undefined,
         approveAll: options.approveAll || undefined,
         onApproval: options.onApproval,
@@ -1905,7 +1909,16 @@ export async function runTakeoverCommand(
   out(`  launching: ${formatTakeoverCommand(plan)}\n\n`);
 
   const startedAt = Date.now();
+  const ignoreSigint = () => {};
+  process.on("SIGINT", ignoreSigint);
   const exitCode = await new Promise<number | undefined>((resolve) => {
+    let settled = false;
+    const finish = (code: number | undefined): void => {
+      if (settled) return;
+      settled = true;
+      process.off("SIGINT", ignoreSigint);
+      resolve(code);
+    };
     let child: ReturnType<typeof spawn>;
     try {
       child = spawnFn(plan.binary, plan.args, {
@@ -1915,14 +1928,19 @@ export async function runTakeoverCommand(
       });
     } catch (e) {
       err(`could not launch '${plan.binary}': ${message(e)}\n`);
-      resolve(undefined);
+      finish(undefined);
       return;
     }
     child.once("error", (e) => {
       err(`could not launch '${plan.binary}': ${message(e)}\n`);
-      resolve(undefined);
+      finish(undefined);
     });
-    child.once("exit", (code) => resolve(code ?? undefined));
+    child.once("exit", (code, signal) => {
+      if (code !== null) finish(code);
+      else if (signal === "SIGINT") finish(130);
+      else if (signal === "SIGTERM") finish(143);
+      else finish(signal ? 1 : undefined);
+    });
   });
   if (exitCode === undefined) return 1;
 

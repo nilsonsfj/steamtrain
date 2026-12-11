@@ -141,6 +141,7 @@ async function main(): Promise<void> {
         server,
         url,
         port: boundPort,
+        runs,
         authToken: launchedAuthToken,
       } = await startWebUi({
         config,
@@ -181,13 +182,21 @@ async function main(): Promise<void> {
           })}\n`,
         );
       }
+      let shuttingDown = false;
       const shutdown = (): void => {
-        server.close(() => process.exit(0));
-        // SSE responses are held open with keep-alive (and EventSource
-        // auto-reconnects), so server.close() alone would never fire its
-        // callback. Tear down live sockets, then force-exit as a safety net.
+        if (shuttingDown) return;
+        shuttingDown = true;
+        // Stop accepting new HTTP traffic and drop idle keep-alive/SSE sockets,
+        // then cancel and drain any manager-owned runs so child process groups
+        // receive SIGTERM/SIGKILL and canceled history is written before exit.
+        const serverClosed = new Promise<void>((resolve) => server.close(() => resolve()));
         server.closeAllConnections?.();
-        setTimeout(() => process.exit(0), 1000).unref();
+        const hardTimer = setTimeout(() => process.exit(0), 4_500);
+        hardTimer.unref?.();
+        void Promise.allSettled([runs.cancelAllAndDrain(3_500), serverClosed]).finally(() => {
+          clearTimeout(hardTimer);
+          process.exit(0);
+        });
       };
       process.on("SIGINT", shutdown);
       process.on("SIGTERM", shutdown);

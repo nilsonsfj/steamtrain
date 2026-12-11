@@ -550,6 +550,41 @@ function timingSafeCompare(a: string, b: string): boolean {
   );
 }
 
+function resolveRequestParams(
+  spec: WorkflowSpec,
+  rawParams: unknown,
+):
+  | { ok: true; params: Record<string, string | number | boolean> | undefined }
+  | { ok: false; error: string } {
+  const stringified: Record<string, string> = {};
+  if (rawParams !== undefined && rawParams !== null) {
+    if (typeof rawParams !== "object" || Array.isArray(rawParams)) {
+      return { ok: false, error: "params must be a JSON object" };
+    }
+    for (const [key, value] of Object.entries(rawParams as Record<string, unknown>)) {
+      if (value === undefined || value === null) continue;
+      if (typeof value === "string") {
+        stringified[key] = value;
+      } else if (typeof value === "number" || typeof value === "boolean") {
+        stringified[key] = String(value);
+      } else {
+        return {
+          ok: false,
+          error: `param '${key}' must be a string, number, or boolean`,
+        };
+      }
+    }
+  }
+  const resolved = resolveInputs(spec, stringified);
+  if (resolved.errors.length > 0) {
+    return { ok: false, error: resolved.errors.join("; ") };
+  }
+  return {
+    ok: true,
+    params: Object.keys(resolved.values).length > 0 ? resolved.values : undefined,
+  };
+}
+
 function parseCookies(header: string | undefined): Record<string, string> {
   const cookies: Record<string, string> = {};
   if (!header) return cookies;
@@ -1662,15 +1697,12 @@ async function handle(
       }
       effectiveSpec = applyWorkflowSessionOverrides(effectiveSpec, parsedOverrides.overrides);
     }
-    let params: Record<string, string | number | boolean> | undefined;
-    if (parsed.params && typeof parsed.params === "object" && !Array.isArray(parsed.params)) {
-      const resolved = resolveInputs(effectiveSpec, parsed.params as Record<string, string>);
-      if (resolved.errors.length > 0) {
-        sendJson(res, 400, { error: resolved.errors.join("; ") });
-        return;
-      }
-      params = Object.keys(resolved.values).length > 0 ? resolved.values : undefined;
+    const resolvedParams = resolveRequestParams(effectiveSpec, parsed.params);
+    if (!resolvedParams.ok) {
+      sendJson(res, 400, { error: resolvedParams.error });
+      return;
     }
+    const params = resolvedParams.params;
     const plan = planWorkflow(effectiveSpec, parsed.input.trim(), params, deps.config);
     // The static topology explains what will execute; completed local runs add
     // observed cost and duration so the launch decision is grounded in evidence,
@@ -1937,7 +1969,9 @@ async function handle(
     }
     const spec = deps.host.listWorkflows()[record.workflow];
     const abort = new AbortController();
-    req.on("close", () => abort.abort());
+    res.on("close", () => {
+      if (!res.writableEnded) abort.abort();
+    });
     const result = await diagnoseRun({
       record,
       spec,
@@ -1946,7 +1980,7 @@ async function handle(
       model,
       signal: abort.signal,
     });
-    sendJson(res, 200, result);
+    if (!res.writableEnded) sendJson(res, 200, result);
     return;
   }
 
@@ -2250,16 +2284,14 @@ async function handle(
       }
     }
     let params: Record<string, string | number | boolean> | undefined;
-    if (parsed.params && typeof parsed.params === "object" && !Array.isArray(parsed.params)) {
-      const spec = specOverride ?? deps.host.listWorkflows()[parsed.workflow];
-      if (spec) {
-        const resolved = resolveInputs(spec, parsed.params as Record<string, string>);
-        if (resolved.errors.length > 0) {
-          sendJson(res, 400, { error: resolved.errors.join("; ") });
-          return;
-        }
-        params = Object.keys(resolved.values).length > 0 ? resolved.values : undefined;
+    const specForParams = specOverride ?? deps.host.listWorkflows()[parsed.workflow];
+    if (specForParams) {
+      const resolvedParams = resolveRequestParams(specForParams, parsed.params);
+      if (!resolvedParams.ok) {
+        sendJson(res, 400, { error: resolvedParams.error });
+        return;
       }
+      params = resolvedParams.params;
     }
     try {
       const result = deps.runs.start(parsed.workflow, parsed.input, {
@@ -2725,7 +2757,12 @@ async function streamGenerate(
   res.on("close", () => controller.abort());
 
   const send = (frame: unknown): void => {
-    res.write(`data: ${JSON.stringify(frame)}\n\n`);
+    if (res.writableEnded || controller.signal.aborted) return;
+    try {
+      res.write(`data: ${JSON.stringify(frame)}\n\n`);
+    } catch {
+      controller.abort();
+    }
   };
 
   generations.active += 1;
@@ -3214,14 +3251,15 @@ export async function startWebUi(options: StartWebUiOptions): Promise<{
 
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : port;
-  const url = `http://${host}:${actualPort}`;
+  const formatUrlHost = (h: string): string =>
+    h.includes(":") && !h.startsWith("[") ? `[${h}]` : h;
+  const url = `http://${formatUrlHost(host)}:${actualPort}`;
 
   // Now that the bind is settled, point notification deep links at the port the
   // OS actually gave us. A wildcard bind has no single reachable name, so link
   // to localhost the way the pre-bind expression always did.
-  runs.setPublicBaseUrl(
-    `http://${host === "0.0.0.0" || host === "::" ? "localhost" : host}:${actualPort}`,
-  );
+  const publicHost = host === "0.0.0.0" || host === "::" ? "localhost" : formatUrlHost(host);
+  runs.setPublicBaseUrl(`http://${publicHost}:${actualPort}`);
 
   const openUrl = generatedToken ? `${url}/?token=${generatedToken}` : url;
   out(`\n🚂 steamtrain web UI running at ${openUrl}\n`);

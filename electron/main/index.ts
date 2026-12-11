@@ -31,6 +31,14 @@ import { restoreWindowState } from "./window-state";
 // this changes nothing there.
 app.setName("steamtrain");
 
+// Packaged apps launched from Finder have no stdout terminal; ignore EPIPE so
+// forwarded engine logs never trigger an uncaught-exception dialog.
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EPIPE") return;
+  });
+}
+
 let server: ServerHandle | undefined;
 let mainWindow: BrowserWindow | undefined;
 let projectDir: string | undefined;
@@ -215,22 +223,37 @@ function restoreWindow(): void {
   mainWindow = openWindow(engineUiUrl(server.ready), projectDir);
 }
 
+let openProjectToken = 0;
+
 /** Fork the engine for `cwd` and show its UI, replacing anything already open. */
 async function openProject(cwd: string): Promise<void> {
+  const token = ++openProjectToken;
   const previous = server;
   server = undefined;
   watch?.stop();
   watch = undefined;
   showActivity(0);
   await previous?.stop();
+  if (token !== openProjectToken) return;
 
   const handle = await startServer({
     entry: cliEntry(),
     cwd,
     // Already carries the recovered PATH, applied in `main()` before any fork.
     env: process.env,
-    log: (line) => process.stdout.write(`${line}\n`),
+    log: (line) => {
+      try {
+        process.stdout.write(`${line}\n`);
+      } catch {
+        // Ignore broken stdout pipes in Finder-launched desktop sessions.
+      }
+    },
   });
+  // A newer project switch (or quit) superseded this boot while waiting for ready.
+  if (token !== openProjectToken || quitting) {
+    await handle.stop();
+    return;
+  }
   server = handle;
   projectDir = cwd;
   persist({ recents: addRecent(state.recents, cwd) });
@@ -256,6 +279,7 @@ async function openProject(cwd: string): Promise<void> {
     // A detached background run outliving the app is by design; the *engine*
     // stopping while a window is open is not.
     if (quitting || server !== handle) return;
+    server = undefined;
     watch?.stop();
     watch = undefined;
     showActivity(0);
@@ -474,10 +498,17 @@ app.on("before-quit", () => {
 // finish. Detached background runs are in their own process group and survive
 // deliberately — only the server this app owns is torn down.
 let shutdown: Promise<void> | undefined;
+let shutdownDone = false;
 app.on("will-quit", (event) => {
-  if (!server || shutdown) {
-    // `shutdown` is set once a teardown started; a clean one also cleared `server`.
-    quitLog(shutdown ? "will-quit, torn down" : "will-quit, no engine");
+  if (shutdownDone || (!server && !shutdown)) {
+    quitLog(shutdownDone ? "will-quit, torn down" : "will-quit, no engine");
+    return;
+  }
+  if (shutdown) {
+    // Teardown is still running (e.g. second Cmd+Q while prompt or stopServer
+    // is in flight): keep holding the quit until teardown completes.
+    quitLog("will-quit, teardown already in progress");
+    event.preventDefault();
     return;
   }
   quitLog("will-quit, tearing down");
@@ -506,6 +537,7 @@ app.on("will-quit", (event) => {
       quitLog("engine stopped");
     },
     quit: () => {
+      shutdownDone = true;
       quitLog("quitting");
       app.quit();
     },
@@ -516,6 +548,7 @@ app.on("will-quit", (event) => {
       if (outcome === "cancelled") {
         quitting = false;
         shutdown = undefined;
+        shutdownDone = false;
         // The window may be gone already — closing it is one of the ways to reach
         // here. Staying is only a meaningful answer if there is something to stay
         // *in*.

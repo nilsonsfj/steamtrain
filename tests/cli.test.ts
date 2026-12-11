@@ -989,7 +989,7 @@ describe("runCli", () => {
     const c = capture();
     const code = await runCli(["workflow", "create", "--input", "x", "--agent", "bogus"], c.io);
     expect(code).toBe(1);
-    expect(c.stderr).toContain("usage: steamtrain workflow create");
+    expect(c.stderr).toContain("unknown or disabled agent 'bogus'");
   });
 
   it("tolerates corrupt on-disk cache files", async () => {

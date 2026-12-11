@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
-import { createAdapter, isAgentProviderId, modelIdsForAgent } from "./agents";
+import { createAdapter, modelIdsForAgent, resolveAgentInstance } from "./agents";
 import { refreshAgentCatalogCaches } from "./agents/models";
 import { message, readAll, truncateLine, unknownWorkflowMessage } from "./cli-util";
 import {
@@ -320,14 +320,16 @@ export async function runCli(args: string[], io: CliIO = {}): Promise<number> {
     warning,
   } = loadConfig({ cwd, home, customPath: io.configPath });
   if (warning) err(`${warning}\n`);
-  const { hasUserFile: hasUserSettings } = loadSettings();
+  const { hasUserFile: hasUserSettings } = loadSettings(home);
   const configLabel = configDisplayLabel(configScope, {
     hasUserSettings,
     hasUserConfig: userConfig?.exists,
+    home,
   });
   const { config: workspaces, warning: workspaceWarning } = loadWorkspaceConfig({
     cwd,
     customPath: io.workspacePath,
+    home,
   });
   if (workspaceWarning) err(`${workspaceWarning}\n`);
   const workflowCatalog = loadWorkflowCatalog({
@@ -1326,8 +1328,14 @@ async function runCostsCommand(
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--json") json = true;
-    else if (arg === "--workflow" || arg === "-w") workflowFilter = args[++i];
-    else {
+    else if (arg === "--workflow") {
+      const value = args[++i];
+      if (!value || value.startsWith("-")) {
+        err("--workflow requires a workflow name\n");
+        return 1;
+      }
+      workflowFilter = value;
+    } else {
       err(`unknown flag '${arg}' for workflow costs\n`);
       return 1;
     }
@@ -1623,6 +1631,12 @@ async function runWorkflowCreateCommand(
     return 1;
   }
 
+  const instance = resolveAgentInstance(config, options.agent);
+  if (!instance) {
+    err(`unknown or disabled agent '${options.agent}'\n`);
+    return 1;
+  }
+
   const description =
     options.input ?? (options.stdin ? await readAll(io.stdin ?? process.stdin) : undefined);
   if (!description?.trim()) {
@@ -1735,7 +1749,7 @@ function parseCreateOptions(args: string[]): CreateOptions | null {
       options.input = value;
     } else if (arg === "--agent") {
       const value = args[++i];
-      if (!value || !isAgentProviderId(value)) return null;
+      if (!value || value.startsWith("-")) return null;
       options.agent = value;
     } else if (arg === "--model") {
       const value = args[++i];
