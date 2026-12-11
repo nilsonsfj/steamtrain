@@ -105,9 +105,26 @@ export function parseOpencodeModelsVerbose(output: string): Map<string, Opencode
   return result;
 }
 
-function fetchOpencodeModelsVerbose(binary: string): Promise<string> {
+/**
+ * Parse plain `opencode models` output (OpenCode 2.x, where `--verbose` was removed).
+ * Each line is a `provider/model` slug; effort levels come from static heuristics.
+ */
+export function parseOpencodeModelsPlain(output: string): Map<string, OpencodeModelInfo> {
+  const result = new Map<string, OpencodeModelInfo>();
+  for (const raw of output.split("\n")) {
+    const line = raw.trim();
+    if (!/^[^\s{]+\/[^\s{]+$/.test(line)) continue;
+    result.set(line, {
+      name: line,
+      efforts: [...fallbackOpencodeEfforts(line)],
+    });
+  }
+  return result;
+}
+
+function fetchOpencodeModels(binary: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, ["models", "--verbose"], {
+    const child = spawn(binary, args, {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env },
     });
@@ -129,7 +146,7 @@ function fetchOpencodeModelsVerbose(binary: string): Promise<string> {
         }
       }, 2000);
       killTimer.unref?.();
-      reject(new Error(`opencode models --verbose timed out after ${FETCH_TIMEOUT_MS}ms`));
+      reject(new Error(`opencode ${args.join(" ")} timed out after ${FETCH_TIMEOUT_MS}ms`));
     }, FETCH_TIMEOUT_MS);
 
     child.stdout.setEncoding("utf8");
@@ -152,7 +169,7 @@ function fetchOpencodeModelsVerbose(binary: string): Promise<string> {
         resolve(stdout);
         return;
       }
-      reject(new Error(stderr.trim() || `opencode models --verbose exited with code ${code}`));
+      reject(new Error(stderr.trim() || `opencode ${args.join(" ")} exited with code ${code}`));
     });
   });
 }
@@ -167,8 +184,18 @@ export async function refreshOpencodeVariantCache(binary = "opencode"): Promise<
 
   store.refreshInFlight = (async () => {
     try {
-      const output = await fetchOpencodeModelsVerbose(binary);
-      const models = parseOpencodeModelsVerbose(output);
+      try {
+        const output = await fetchOpencodeModels(binary, ["models", "--verbose"]);
+        const models = parseOpencodeModelsVerbose(output);
+        if (models.size > 0) {
+          store.models = models;
+          return true;
+        }
+      } catch {
+        // OpenCode 2.x removed `--verbose`; fall back to plain `opencode models`.
+      }
+      const plain = await fetchOpencodeModels(binary, ["models"]);
+      const models = parseOpencodeModelsPlain(plain);
       if (models.size === 0) return false;
       store.models = models;
       return true;

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import type {
   AgentEvent,
   AgentId,
@@ -11,6 +12,7 @@ import {
   opencodeEnvelope,
   opencodeEvent,
 } from "../types/raw-opencode";
+import { childEnv } from "../util/child-env";
 import { type AgentAdapter, type AgentRunOptions, runAgentProcess } from "./adapter";
 import type { AgentModel } from "./agent-model";
 import { rememberSessionDirectory, sessionForDirectory } from "./opencode-session";
@@ -374,11 +376,75 @@ function addUsage(a: TokenUsage | undefined, b: TokenUsage): TokenUsage {
  * `--session <sessionId>` continues the named recorded session instead of
  * starting a fresh one.
  */
+/** OpenCode CLI major version family (`1` for 1.x / MiMo fork, `2` for OpenCode 2.x). */
+export type OpenCodeCliVersion = 1 | 2;
+
+const VERSION_DETECT_TIMEOUT_MS = 5_000;
+const cliVersionCache = new Map<string, OpenCodeCliVersion>();
+
+/** Parse a CLI `--version` output (`"opencode v2.5.1"`, `"1.18.32"`, …) into its protocol family. */
+export function parseOpenCodeCliVersion(output: string): OpenCodeCliVersion {
+  const match = /\bv?(\d+)\.\d+/.exec(output);
+  const major = match ? Number.parseInt(match[1] ?? "1", 10) : 1;
+  return major >= 2 ? 2 : 1;
+}
+
+/** Detect and cache whether `binary` uses OpenCode 1.x or 2.x CLI flags. */
+export function detectOpenCodeCliVersion(
+  binary: string,
+  env?: Record<string, string>,
+): Promise<OpenCodeCliVersion> {
+  const cached = cliVersionCache.get(binary);
+  if (cached !== undefined) return Promise.resolve(cached);
+  return new Promise((resolve) => {
+    execFile(
+      binary,
+      ["--version"],
+      { env: childEnv(env), timeout: VERSION_DETECT_TIMEOUT_MS, maxBuffer: 64 * 1024 },
+      (err, stdout, stderr) => {
+        const version = err ? 1 : parseOpenCodeCliVersion(`${stdout}\n${stderr}`);
+        cliVersionCache.set(binary, version);
+        resolve(version);
+      },
+    );
+  });
+}
+
+/** @internal Test helper — clear cached CLI major versions between fixtures. */
+export function clearOpenCodeCliVersionCacheForTests(): void {
+  cliVersionCache.clear();
+}
+
 /**
- * Args for one `opencode run` (also used verbatim by the mimo adapter, whose
- * CLI is an opencode fork — both providers map permissions identically).
+ * Args for one `opencode run` (v1 is also used verbatim by the mimo adapter,
+ * whose CLI is an OpenCode 1.x fork — both providers map permissions identically).
+ *
+ * OpenCode 2.x changed three CLI flags:
+ * - `--dir` was removed (v2 uses the child process cwd directly),
+ * - `--variant <effort>` moved to `--model <provider/model>#<effort>`,
+ * - `--log-level` requires lowercase (`error`, not `ERROR`).
  */
-export function buildOpenCodeRunArgs(opts: AgentRunOptions): string[] {
+export function buildOpenCodeRunArgs(
+  opts: AgentRunOptions,
+  cliVersion: OpenCodeCliVersion = 1,
+): string[] {
+  if (cliVersion >= 2) {
+    const modelArg =
+      opts.effort && !opts.model.includes("#") ? `${opts.model}#${opts.effort}` : opts.model;
+    return [
+      "run",
+      "--format",
+      "json",
+      "--print-logs",
+      "--log-level",
+      "error",
+      "--model",
+      modelArg,
+      ...(opts.resumeSessionId ? ["--session", opts.resumeSessionId] : []),
+      ...permissionArgs(AGENT, opts.permissions),
+      ...(opts.extraArgs ?? []),
+    ];
+  }
   return [
     "run",
     "--format",
@@ -392,7 +458,7 @@ export function buildOpenCodeRunArgs(opts: AgentRunOptions): string[] {
     "ERROR",
     "--model",
     opts.model,
-    // OpenCode resolves its project from `--dir`, not from the process cwd.
+    // OpenCode 1.x resolves its project from `--dir`, not from the process cwd.
     // Without this, babysit agents spawned from a camelo worktree still shell
     // into whatever repo OpenCode last attached to (often steamtrain itself)
     // and then "can't find" the PR numbers list-prs just enumerated.
@@ -439,6 +505,8 @@ export async function* runOpenCodeProcess(
   opts: AgentRunOptions,
   map: EventMapper,
 ): AsyncGenerator<AgentEvent> {
+  const cliVersion: OpenCodeCliVersion =
+    id === AGENT ? await detectOpenCodeCliVersion(binary, opts.env) : 1;
   let run = opts;
   if (opts.resumeSessionId && opts.cwd) {
     try {
@@ -448,6 +516,7 @@ export async function* runOpenCodeProcess(
         opts.cwd,
         opts.env,
         opts.signal,
+        cliVersion,
       );
       run = { ...opts, resumeSessionId: sessionId };
     } catch (err) {
@@ -465,7 +534,7 @@ export async function* runOpenCodeProcess(
   for await (const event of runAgentProcess({
     id,
     binary,
-    args: buildOpenCodeRunArgs(run),
+    args: buildOpenCodeRunArgs(run, cliVersion),
     opts: run,
     map,
     prompt: run.prompt,

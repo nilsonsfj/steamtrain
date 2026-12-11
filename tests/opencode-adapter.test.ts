@@ -6,6 +6,7 @@ import {
   OpenCodeAdapter,
   buildOpenCodeRunArgs,
   createOpenCodeMapper,
+  parseOpenCodeCliVersion,
 } from "../src/agents/opencode";
 import { rememberSessionDirectory } from "../src/agents/opencode-session";
 import type { AgentEvent } from "../src/types/events";
@@ -243,6 +244,34 @@ describe("buildOpenCodeRunArgs", () => {
     ]);
     expect(new OpenCodeAdapter().supportsResume).toBe(true);
   });
+
+  it("uses OpenCode 2.x flags (lowercase log-level, model#effort, no --dir)", () => {
+    expect(parseOpenCodeCliVersion("opencode v2.5.1\n")).toBe(2);
+    expect(parseOpenCodeCliVersion("1.18.32\n")).toBe(1);
+    expect(
+      buildOpenCodeRunArgs(
+        {
+          prompt: "hello",
+          model: "opencode/gpt-5.5",
+          effort: "high",
+          cwd: "/tmp/worktree",
+          resumeSessionId: "ses_42",
+        },
+        2,
+      ),
+    ).toEqual([
+      "run",
+      "--format",
+      "json",
+      "--print-logs",
+      "--log-level",
+      "error",
+      "--model",
+      "opencode/gpt-5.5#high",
+      "--session",
+      "ses_42",
+    ]);
+  });
 });
 
 describe("OpenCodeAdapter resuming a session recorded in another directory", () => {
@@ -281,6 +310,10 @@ describe("OpenCodeAdapter resuming a session recorded in another directory", () 
 const fs = require("fs");
 const [cmd, ...rest] = process.argv.slice(2);
 const log = (o) => fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ cmd, cwd: process.cwd(), ...o }) + "\\n");
+if (cmd === "--version") {
+  process.stdout.write("1.18.32\\n");
+  process.exit(0);
+}
 if (cmd === "export") {
   fs.appendFileSync(${JSON.stringify(`${log}.exports`)}, rest[0] + "\\n");
   if (process.env.FAIL_EXPORT) { process.stderr.write("Session not found"); process.exit(1); }

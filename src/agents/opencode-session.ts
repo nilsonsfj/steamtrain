@@ -70,11 +70,13 @@ export async function sessionForDirectory(
   cwd: string,
   env?: Record<string, string>,
   signal?: AbortSignal,
+  cliVersion: 1 | 2 = 1,
 ): Promise<string> {
   const known = knownDirectories.get(sessionId);
   if (known && (await samePath(known, cwd))) return sessionId;
 
-  const exported = await runCli(binary, ["export", sessionId], cwd, env, signal);
+  const exportArgs = cliVersion >= 2 ? ["session", "export", sessionId] : ["export", sessionId];
+  const exported = await runCli(binary, exportArgs, cwd, env, signal);
   const session = parseExport(exported, sessionId);
   if (session.info.directory && (await samePath(session.info.directory, cwd))) {
     rememberSessionDirectory(sessionId, cwd);
@@ -87,7 +89,8 @@ export async function sessionForDirectory(
   try {
     const file = join(dir, "session.json");
     await writeFile(file, JSON.stringify(copy), "utf8");
-    await runCli(binary, ["import", file], cwd, env, signal);
+    const importArgs = cliVersion >= 2 ? ["session", "import", file] : ["import", file];
+    await runCli(binary, importArgs, cwd, env, signal);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

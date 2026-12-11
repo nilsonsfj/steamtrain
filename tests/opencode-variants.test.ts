@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseOpencodeModelsVerbose } from "../src/agents/opencode-variants";
+import {
+  parseOpencodeModelsPlain,
+  parseOpencodeModelsVerbose,
+} from "../src/agents/opencode-variants";
 
 const SAMPLE = `opencode-go/deepseek-v4-flash
 {
@@ -47,5 +50,14 @@ describe("parseOpencodeModelsVerbose", () => {
       name: "GPT 5.4 Mini",
       efforts: ["none", "high", "xhigh"],
     });
+  });
+
+  it("parses plain `opencode models` output from OpenCode 2.x", () => {
+    const parsed = parseOpencodeModelsPlain(
+      "opencode/mimo-v2.6-flash-free\nopenrouter/nvidia/nemotron-3.5-super-vl:free\nnot-a-model\n",
+    );
+    expect(parsed.has("opencode/mimo-v2.6-flash-free")).toBe(true);
+    expect(parsed.has("openrouter/nvidia/nemotron-3.5-super-vl:free")).toBe(true);
+    expect(parsed.has("not-a-model")).toBe(false);
   });
 });
