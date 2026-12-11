@@ -33,8 +33,7 @@ const AGENT: AgentId = "claude";
  *
  * Current ids from https://platform.claude.com/docs/en/about-claude/models/overview
  * and https://support.claude.com/en/articles/11940350-claude-code-model-configuration
- * (verified against Claude Code 2.1.221: `/model` aliases include opus → Opus 5;
- * Opus 5.5 and Fable 5.1 added from the models.dev Anthropic list, 2026-09-22).
+ * (verified against Claude Code 2.1.325: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5).
  */
 const CLAUDE_MODEL_GROUP_CURRENT = "Current";
 const CLAUDE_MODEL_GROUP_ALIASES = "Aliases (latest)";
@@ -44,8 +43,11 @@ const CLAUDE_MODEL_GROUP_OLDER = "Older snapshots";
 
 export const CLAUDE_MODELS: readonly AgentModel[] = [
   // Current
-  { id: "claude-fable-5-1", name: "Claude Fable 5.1", group: CLAUDE_MODEL_GROUP_CURRENT },
+  { id: "claude-fable-5-2", name: "Claude Fable 5.2", group: CLAUDE_MODEL_GROUP_CURRENT },
   { id: "claude-opus-5-5", name: "Claude Opus 5.5", group: CLAUDE_MODEL_GROUP_CURRENT },
+  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", group: CLAUDE_MODEL_GROUP_CURRENT },
+  { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", group: CLAUDE_MODEL_GROUP_CURRENT },
+  { id: "claude-fable-5-1", name: "Claude Fable 5.1", group: CLAUDE_MODEL_GROUP_CURRENT },
   { id: "claude-fable-5", name: "Claude Fable 5", group: CLAUDE_MODEL_GROUP_CURRENT },
   { id: "claude-opus-5", name: "Claude Opus 5", group: CLAUDE_MODEL_GROUP_CURRENT },
   { id: "claude-sonnet-5", name: "Claude Sonnet 5", group: CLAUDE_MODEL_GROUP_CURRENT },
@@ -71,6 +73,21 @@ export const CLAUDE_MODELS: readonly AgentModel[] = [
   { id: "fable[1m]", name: "Fable (1M context)", group: CLAUDE_MODEL_GROUP_1M },
   { id: "sonnet[1m]", name: "Sonnet (1M context)", group: CLAUDE_MODEL_GROUP_1M },
   { id: "opus[1m]", name: "Opus (1M context)", group: CLAUDE_MODEL_GROUP_1M },
+  {
+    id: "claude-fable-5-2[1m]",
+    name: "Claude Fable 5.2 (1M context)",
+    group: CLAUDE_MODEL_GROUP_1M,
+  },
+  {
+    id: "claude-opus-5-5[1m]",
+    name: "Claude Opus 5.5 (1M context)",
+    group: CLAUDE_MODEL_GROUP_1M,
+  },
+  {
+    id: "claude-sonnet-5-5[1m]",
+    name: "Claude Sonnet 5.5 (1M context)",
+    group: CLAUDE_MODEL_GROUP_1M,
+  },
   {
     id: "claude-fable-5[1m]",
     name: "Claude Fable 5 (1M context)",
@@ -595,7 +612,7 @@ export function buildClaudeRunArgs(opts: AgentRunOptions): string[] {
 export class ClaudeCodeAdapter implements AgentAdapter {
   readonly id: AgentId = AGENT;
   readonly binary: string;
-  readonly defaultModel = "claude-sonnet-5";
+  readonly defaultModel = "claude-sonnet-5-5";
   /** `claude --resume <sessionId>` continues a recorded session headlessly. */
   readonly supportsResume = true;
 

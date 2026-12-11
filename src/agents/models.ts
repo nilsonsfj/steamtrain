@@ -51,6 +51,7 @@ import {
   listMimoCachedAgentModels,
   refreshMimoVariantCache,
 } from "./mimo-variants";
+import { invalidateModelFamilyCache } from "./model-identity";
 import { OPENCODE_MODELS, OpenCodeAdapter } from "./opencode";
 import {
   getOpencodeEfforts,
@@ -242,6 +243,9 @@ const PROVIDER_ADAPTERS: Record<AgentProviderId, () => AgentAdapter> = {
  */
 const OPENCODE_FREE_DEFAULT_PREFERENCE = [
   "opencode/mimo-v2.6-flash-free",
+  "opencode/fledge-alpha-free",
+  "opencode/longcat-2.5-preview-free",
+  "opencode/space-bunny-free",
   "opencode/nemotron-3.5-lightning-free",
   "opencode/nemotron-3-ultra-free",
   "opencode/ling-3.0-flash-fin-free",
@@ -441,7 +445,7 @@ export async function refreshAgentCatalogCaches(
   const cursor = doctor.find((d) => d.provider === "cursor" && d.status === "ok");
   if (cursor?.status === "ok") {
     const binary =
-      resolveAgentInstance(config, cursor.agent)?.binary ?? cursor.binaryPath ?? "agent";
+      resolveAgentInstance(config, cursor.agent)?.binary ?? cursor.binaryPath ?? "cursor-agent";
     if (await refreshCursorVariantCache(binary)) refreshed = true;
   }
 
@@ -468,6 +472,10 @@ export async function refreshAgentCatalogCaches(
   if (kimi?.status === "ok") {
     const binary = resolveAgentInstance(config, kimi.agent)?.binary ?? kimi.binaryPath ?? "kimi";
     if (await refreshKimiVariantCache(binary)) refreshed = true;
+  }
+
+  if (refreshed) {
+    invalidateModelFamilyCache();
   }
 
   return refreshed;

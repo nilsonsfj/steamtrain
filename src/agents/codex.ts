@@ -25,12 +25,16 @@ const AGENT: AgentId = "codex";
 /**
  * Known Codex models (plain slugs; used by `/model` and autocomplete).
  *
- * Ground truth from `codex debug models` (codex-cli 0.155.1; `visibility: list`
+ * Ground truth from `codex debug models` (codex-cli 0.169.0; `visibility: list`
  * entries plus the hidden `codex-auto-review`).
  * Older pins that left this list still resolve via OpenCode family offerings
  * and runtime variant cache refresh on live installs.
  */
 export const CODEX_MODELS: readonly AgentModel[] = [
+  { id: "gpt-6.2-sol", name: "GPT-6.2-Sol" },
+  { id: "gpt-6.2-astra", name: "GPT-6.2-Astra" },
+  { id: "gpt-6.1-sol", name: "GPT-6.1-Sol" },
+  { id: "gpt-6.1-terra", name: "GPT-6.1 Terra" },
   { id: "gpt-6-astra", name: "GPT-6 Astra" },
   { id: "gpt-6-sol", name: "GPT-6 Sol" },
   { id: "gpt-6-luna", name: "GPT-6 Luna" },
@@ -378,8 +382,12 @@ interface ModelPricing {
 
 const CODEX_MODEL_PRICES: Record<string, ModelPricing> = {
   // Published standard-tier rates from https://developers.openai.com/api/docs/pricing
-  // (checked 2026-09-22). The long-context tier (prompts over 272k tokens)
+  // (checked 2026-12). The long-context tier (prompts over 272k tokens)
   // bills more, but a turn's aggregate usage can't tell which calls crossed it.
+  "gpt-6.2-astra": { input: 10.0, cached: 1.0, cacheWrite: 12.5, output: 50.0 },
+  "gpt-6.2-sol": { input: 2.0, cached: 0.2, cacheWrite: 2.5, output: 10.0 },
+  "gpt-6.1-sol": { input: 2.0, cached: 0.2, cacheWrite: 2.5, output: 10.0 },
+  "gpt-6.1-terra": { input: 2.0, cached: 0.2, cacheWrite: 2.5, output: 12.0 },
   "gpt-6-astra": { input: 10.0, cached: 1.0, cacheWrite: 12.5, output: 50.0 },
   "gpt-6-sol": { input: 2.0, cached: 0.2, cacheWrite: 2.5, output: 10.0 },
   "gpt-6-luna": { input: 0.1, cached: 0.01, cacheWrite: 0.125, output: 0.5 },
@@ -602,7 +610,7 @@ export function buildCodexExecArgs(opts: AgentRunOptions): string[] {
 export class CodexAdapter implements AgentAdapter {
   readonly id: AgentId = AGENT;
   readonly binary: string;
-  readonly defaultModel = "gpt-5.5";
+  readonly defaultModel = "gpt-6.2-sol";
   /** `codex exec resume <sessionId>` continues a recorded session headlessly. */
   readonly supportsResume = true;
 

@@ -53,7 +53,7 @@ describe("parseOpencodeModelsVerbose (mimo-compatible)", () => {
     const parsed = parseOpencodeModelsVerbose(output);
     expect(parsed.get("mimo/mimo-auto")).toEqual({
       name: "MiMo Auto",
-      efforts: ["high", "low", "medium"],
+      efforts: ["low", "medium", "high"],
     });
     expect(parsed.get("xiaomi/mimo-v2.5-pro")?.name).toBe("MiMo-V2.5-Pro");
   });

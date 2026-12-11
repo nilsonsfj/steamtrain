@@ -51,10 +51,13 @@ const store = new AntigravityVariantCacheStore();
 /** Pretty name for a slug id; display labels pass through unchanged. */
 function antigravityModelDisplayName(id: string): string {
   if (/\s/.test(id) || /[()]/.test(id)) return id;
-  const effort = /-(low|medium|high|thinking|minimal)$/i.exec(id);
+  const effort = /-(low|medium|high|xhigh|max|thinking|minimal)$/i.exec(id);
   const base = effort ? id.slice(0, effort.index) : id;
-  const effortLabel = effort?.[1]
-    ? effort[1].charAt(0).toUpperCase() + effort[1].slice(1).toLowerCase()
+  const effortRaw = effort?.[1]?.toLowerCase();
+  const effortLabel = effortRaw
+    ? effortRaw === "xhigh"
+      ? "XHigh"
+      : effortRaw.charAt(0).toUpperCase() + effortRaw.slice(1)
     : undefined;
   const titled = base
     .split("-")
@@ -67,8 +70,8 @@ function antigravityModelDisplayName(id: string): string {
     .join(" ")
     // Keep GPT-OSS as a compound token.
     .replace(/\bGPT OSS\b/g, "GPT-OSS")
-    // Claude version segments: "Claude Opus 4 6" → "Claude Opus 4.6"
-    .replace(/\b(Claude (?:Opus|Sonnet|Haiku)) (\d+) (\d+)\b/g, "$1 $2.$3");
+    // Claude version segments: "Claude Opus 5 5" → "Claude Opus 5.5"
+    .replace(/\b(Claude (?:Opus|Sonnet|Haiku|Fable)) (\d+) (\d+)\b/g, "$1 $2.$3");
   return effortLabel ? `${titled} (${effortLabel})` : titled;
 }
 

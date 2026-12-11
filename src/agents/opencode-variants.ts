@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import type { AgentModel } from "./agent-model";
 import { fallbackOpencodeEfforts } from "./opencode-efforts-fallback";
+import { sortEfforts } from "./util";
 import type { VariantModelInfo } from "./variant-info";
 
 export type OpencodeModelInfo = VariantModelInfo;
@@ -94,7 +95,7 @@ export function parseOpencodeModelsVerbose(output: string): Map<string, Opencode
       };
       result.set(modelId, {
         name: data.name ?? modelId,
-        efforts: Object.keys(data.variants ?? {}).sort(),
+        efforts: sortEfforts(Object.keys(data.variants ?? {})),
       });
     } catch {
       // Skip malformed blocks.
@@ -167,7 +168,9 @@ export async function refreshOpencodeVariantCache(binary = "opencode"): Promise<
   store.refreshInFlight = (async () => {
     try {
       const output = await fetchOpencodeModelsVerbose(binary);
-      store.models = parseOpencodeModelsVerbose(output);
+      const models = parseOpencodeModelsVerbose(output);
+      if (models.size === 0) return false;
+      store.models = models;
       return true;
     } catch {
       return false;

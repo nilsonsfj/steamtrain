@@ -47,8 +47,11 @@ describe("findModelFamily", () => {
     expect(family?.offerings[0]?.reference).toBe(true);
   });
 
-  it("maps sonnet to Claude Sonnet 5", () => {
-    expect(findModelFamily("sonnet")?.id).toBe("claude-sonnet-5");
+  it("maps sonnet to Claude Sonnet 5.5", () => {
+    expect(findModelFamily("sonnet")?.id).toBe("claude-sonnet-5.5");
+    expect(findModelFamily("opus")?.id).toBe("claude-opus-5.5");
+    expect(findModelFamily("fable")?.id).toBe("claude-fable-5.2");
+    expect(findModelFamily("haiku")?.id).toBe("claude-haiku-5.5");
   });
 });
 
@@ -61,9 +64,9 @@ describe("nativeModelForProvider", () => {
 
   it("maps Claude aliases onto kiro-cli dotted ids (not short aliases)", () => {
     clearModelFamilyCacheForTests();
-    expect(nativeModelForProvider("kiro", "haiku")).toBe("claude-haiku-4.5");
-    expect(nativeModelForProvider("kiro", "sonnet")).toBe("claude-sonnet-5");
-    expect(nativeModelForProvider("kiro", "opus")).toBe("claude-opus-5");
+    expect(nativeModelForProvider("kiro", "haiku 4.5")).toBe("claude-haiku-4.5");
+    expect(nativeModelForProvider("kiro", "sonnet 5")).toBe("claude-sonnet-5");
+    expect(nativeModelForProvider("kiro", "opus 5")).toBe("claude-opus-5");
     expect(nativeModelForProvider("kiro", "claude-haiku-4-5")).toBe("claude-haiku-4.5");
     expect(nativeModelForProvider("kiro", "claude-opus-5")).toBe("claude-opus-5");
     expect(nativeModelForProvider("kiro", "claude-opus-4-8")).toBe("claude-opus-4.8");
@@ -149,6 +152,10 @@ describe("resolveModelBinding", () => {
     if (!result.ok) return;
     expect(result.primary.modelClass).toBe("thinker");
     expect([
+      "claude-fable-5.2",
+      "claude-opus-5.5",
+      "gpt-6.2-astra",
+      "gemini-4-carbon",
       "claude-fable-5",
       "claude-opus-5",
       "claude-opus-4.8",
@@ -166,6 +173,11 @@ describe("resolveModelBinding", () => {
     if (!result.ok) return;
     expect(result.primary.modelClass).toBe("ultrathinker");
     expect([
+      "claude-fable-5.2",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
+      "gemini-4-carbon",
+      "claude-opus-5.5",
       "claude-fable-5",
       "gpt-5.6-sol",
       "kimi-k3",
@@ -184,9 +196,17 @@ describe("resolveModelBinding", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.primary.modelClass).toBe("deep-reviewer");
-    expect(["claude-opus-5", "claude-opus-4.8", "gpt-5.6-sol", "claude-fable-5"]).toContain(
-      result.primary.familyId,
-    );
+    expect([
+      "claude-opus-5.5",
+      "gpt-6.2-sol",
+      "gpt-6.2-astra",
+      "claude-fable-5.2",
+      "gemini-4-carbon",
+      "claude-opus-5",
+      "claude-opus-4.8",
+      "gpt-5.6-sol",
+      "claude-fable-5",
+    ]).toContain(result.primary.familyId);
     expect(result.primary.effort).toBe("high");
   });
 
@@ -199,6 +219,10 @@ describe("resolveModelBinding", () => {
     if (!result.ok) return;
     expect(result.primary.modelClass).toBe("reviewer");
     expect([
+      "claude-opus-5.5",
+      "gpt-6.2-sol",
+      "gpt-6.1-sol",
+      "gemini-4-neon",
       "claude-opus-5",
       "claude-opus-4.8",
       "deepseek-v4-pro",

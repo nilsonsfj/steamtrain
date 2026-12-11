@@ -37,7 +37,7 @@ describe("parseOpencodeModelsVerbose", () => {
     const parsed = parseOpencodeModelsVerbose(SAMPLE);
     expect(parsed.get("opencode-go/deepseek-v4-flash")).toEqual({
       name: "DeepSeek V4 Flash",
-      efforts: ["high", "low", "max"],
+      efforts: ["low", "high", "max"],
     });
     expect(parsed.get("opencode-go/glm-5")).toEqual({
       name: "GLM-5",
@@ -45,7 +45,7 @@ describe("parseOpencodeModelsVerbose", () => {
     });
     expect(parsed.get("opencode/gpt-5.4-mini")).toEqual({
       name: "GPT 5.4 Mini",
-      efforts: ["high", "none", "xhigh"],
+      efforts: ["none", "high", "xhigh"],
     });
   });
 });

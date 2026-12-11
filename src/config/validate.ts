@@ -1,4 +1,4 @@
-import { constants, accessSync, existsSync } from "node:fs";
+import { constants, accessSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 import { isAllowedOutboundUrl } from "../util/safe-url-sync";
 
@@ -49,7 +49,7 @@ export function resolveBinarySync(name: string): string | undefined {
 
 function isExecutableSync(path: string): boolean {
   try {
-    if (!existsSync(path)) return false;
+    if (!statSync(path).isFile()) return false;
     accessSync(path, constants.X_OK);
     return true;
   } catch {

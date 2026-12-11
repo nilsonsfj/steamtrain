@@ -21,11 +21,11 @@ const SAMPLE = `{
 }`;
 
 describe("parseCodexDebugModels", () => {
-  it("extracts display names and sorted effort levels per slug", () => {
+  it("extracts display names and ascending effort levels per slug", () => {
     const parsed = parseCodexDebugModels(SAMPLE);
     expect(parsed.get("gpt-5.4-mini")).toEqual({
       name: "GPT-5.4 Mini",
-      efforts: ["high", "low", "xhigh"],
+      efforts: ["low", "high", "xhigh"],
     });
     expect(parsed.get("codex-auto-review")).toEqual({
       name: "Codex Auto Review",
@@ -38,12 +38,12 @@ describe("parseCodexDebugModels", () => {
       "models": [{
         "slug": "gpt-5.2",
         "display_name": "GPT-5.2",
-        "supported_reasoning_levels": ["low", "medium", "high"]
+        "supported_reasoning_levels": ["high", "low", "medium"]
       }]
     }`);
     expect(parsed.get("gpt-5.2")).toEqual({
       name: "GPT-5.2",
-      efforts: ["high", "low", "medium"],
+      efforts: ["low", "medium", "high"],
     });
   });
 });

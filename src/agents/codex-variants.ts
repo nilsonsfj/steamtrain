@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import type { AgentModel } from "./agent-model";
 import { fallbackCodexEfforts } from "./codex-efforts-fallback";
+import { sortEfforts } from "./util";
 import type { VariantModelInfo } from "./variant-info";
 
 export type CodexModelInfo = VariantModelInfo;
@@ -72,10 +73,11 @@ export function parseCodexDebugModels(output: string): Map<string, CodexModelInf
       const slug = model.slug?.trim();
       if (!slug) continue;
 
-      const efforts = (model.supported_reasoning_levels ?? [])
-        .map((level) => (typeof level === "string" ? level : level.effort))
-        .filter((effort): effort is string => typeof effort === "string" && effort.length > 0)
-        .sort();
+      const efforts = sortEfforts(
+        (model.supported_reasoning_levels ?? [])
+          .map((level) => (typeof level === "string" ? level : level.effort))
+          .filter((effort): effort is string => typeof effort === "string" && effort.length > 0),
+      );
 
       result.set(slug, {
         name: model.display_name?.trim() || slug,

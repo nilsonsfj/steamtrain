@@ -336,6 +336,6 @@ describe("planRetryRetarget", () => {
       agent: "claude",
       model: "claude-opus-4-8",
     });
-    expect(result.targetModel).toBe("claude-sonnet-5");
+    expect(result.targetModel).toBe("claude-sonnet-5-5");
   });
 });

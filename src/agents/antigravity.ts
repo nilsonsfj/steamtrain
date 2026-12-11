@@ -1,4 +1,17 @@
-import type { AgentEvent, AgentId } from "../types/events";
+import type {
+  AgentEvent,
+  AgentId,
+  AgentInstanceId,
+  EventMapper,
+  TokenUsage,
+} from "../types/events";
+import {
+  type AntigravityUsage,
+  antigravityEnvelope,
+  antigravityInit,
+  antigravityResult,
+  antigravityStepUpdate,
+} from "../types/raw-antigravity";
 import { type AgentAdapter, type AgentRunOptions } from "./adapter";
 import type { AgentModel } from "./agent-model";
 import {
@@ -6,6 +19,7 @@ import {
   lastAntigravityConversationForCwd,
   recoverAntigravityTranscriptText,
 } from "./antigravity-transcript";
+import { classifyAgentFailure } from "./failure-classify";
 import { permissionArgs } from "./permissions";
 import {
   type ProcessLine,
@@ -13,54 +27,58 @@ import {
   resolveAgentIdleTimeoutMs,
   runProcessLines,
 } from "./spawn";
-import { stderrSummary } from "./util";
+import { stderrSummary, stringifyContent } from "./util";
 
 /**
  * Known Antigravity CLI models (used by `/model` and autocomplete).
  *
- * Ground truth is `agy models` (agy 1.1.x). Gemini bases without a suffix are
- * kept so the effort picker can rewrite them onto a listed variant via
- * {@link resolveAntigravityModel}. Never invent slugs that are not in the
- * live catalog (e.g. `claude-sonnet-4-6-medium`, `gemini-3.1-pro-medium`).
+ * Ground truth is `agy models` (agy 1.5.27). Bare bases without an effort
+ * suffix are kept so the effort picker can rewrite them onto a listed variant
+ * via {@link resolveAntigravityModel}. Live installs refresh via `agy models`.
  */
 export const ANTIGRAVITY_MODELS: readonly AgentModel[] = [
-  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
-  { id: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)" },
-  { id: "gemini-3.8-flash-medium", name: "Gemini 3.8 Flash (Medium)" },
-  { id: "gemini-3.8-flash-low", name: "Gemini 3.8 Flash (Low)" },
-  { id: "gemini-3.7-flash", name: "Gemini 3.7 Flash" },
-  { id: "gemini-3.7-flash-high", name: "Gemini 3.7 Flash (High)" },
-  { id: "gemini-3.7-flash-medium", name: "Gemini 3.7 Flash (Medium)" },
-  { id: "gemini-3.7-flash-low", name: "Gemini 3.7 Flash (Low)" },
-  { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
-  { id: "gemini-3.6-flash-high", name: "Gemini 3.6 Flash (High)" },
-  { id: "gemini-3.6-flash-medium", name: "Gemini 3.6 Flash (Medium)" },
-  { id: "gemini-3.6-flash-low", name: "Gemini 3.6 Flash (Low)" },
-  { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro" },
-  { id: "gemini-3.1-pro-high", name: "Gemini 3.1 Pro (High)" },
-  { id: "gemini-3.1-pro-low", name: "Gemini 3.1 Pro (Low)" },
-  // Live agy display name is "(Thinking)" but the id is bare; no effort flag.
-  { id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6 (Thinking)" },
-  // Alias: bare opus is not listed; resolve rewrites to -thinking.
-  { id: "claude-opus-4-6", name: "Claude Opus 4.6" },
-  { id: "claude-opus-4-6-thinking", name: "Claude Opus 4.6 (Thinking)" },
-  // Alias: bare gpt-oss works, but the catalog lists -medium.
-  { id: "gpt-oss-120b", name: "GPT-OSS 120B" },
-  { id: "gpt-oss-120b-medium", name: "GPT-OSS 120B (Medium)" },
+  { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+  { id: "gemini-4-neon-xhigh", name: "Gemini 4 Neon (XHigh)" },
+  { id: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
+  { id: "gemini-4-neon-medium", name: "Gemini 4 Neon (Medium)" },
+  { id: "gemini-4-neon-low", name: "Gemini 4 Neon (Low)" },
+  { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+  { id: "gemini-4-carbon-high", name: "Gemini 4 Carbon (High)" },
+  { id: "gemini-4-carbon-medium", name: "Gemini 4 Carbon (Medium)" },
+  { id: "gemini-4-carbon-low", name: "Gemini 4 Carbon (Low)" },
+  { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+  { id: "gemini-4-hydrogen-xhigh", name: "Gemini 4 Hydrogen (XHigh)" },
+  { id: "gemini-4-hydrogen-high", name: "Gemini 4 Hydrogen (High)" },
+  { id: "gemini-4-hydrogen-medium", name: "Gemini 4 Hydrogen (Medium)" },
+  { id: "gemini-4-hydrogen-low", name: "Gemini 4 Hydrogen (Low)" },
+  { id: "gemini-pro-orchestrator-neon", name: "Gemini Pro Orchestrator (Neon)" },
+  { id: "gemini-pro-orchestrator", name: "Gemini Pro Orchestrator (Carbon)" },
+  { id: "gemini-pro-orchestrator-argon", name: "Gemini Pro Orchestrator (Argon)" },
+  { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+  { id: "claude-opus-5-5-high", name: "Claude Opus 5.5 (High)" },
+  { id: "claude-opus-5-5-medium", name: "Claude Opus 5.5 (Medium)" },
+  { id: "claude-opus-5-5-low", name: "Claude Opus 5.5 (Low)" },
+  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+  { id: "claude-sonnet-5-5-high", name: "Claude Sonnet 5.5 (High)" },
+  { id: "claude-sonnet-5-5-medium", name: "Claude Sonnet 5.5 (Medium)" },
+  { id: "claude-sonnet-5-5-low", name: "Claude Sonnet 5.5 (Low)" },
 ];
 
 /**
  * Bare model → allowed effort suffixes + default when none requested.
- * Sourced from live `agy models` / `--model` validation (agy 1.1.11):
- * - Gemini flash: low|medium|high (default high)
- * - Gemini 3.1 pro: low|high only (no medium)
- * - Claude Sonnet: no suffixes / no `--effort`
- * - Claude Opus: only `-thinking`
- * - GPT-OSS: only `-medium`
+ * Sourced from live `agy models` (agy 1.5.27) plus legacy 1.1.x bases so older
+ * saved workflows continue resolving cleanly.
  */
 const AGY_VARIANT_BASES: Readonly<
   Record<string, { readonly efforts: readonly string[]; readonly defaultEffort: string }>
 > = {
+  // Current agy 1.5.x models
+  "gemini-4-neon": { efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "high" },
+  "gemini-4-carbon": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
+  "gemini-4-hydrogen": { efforts: ["low", "medium", "high", "xhigh"], defaultEffort: "high" },
+  "claude-opus-5-5": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
+  "claude-sonnet-5-5": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
+  // Legacy agy 1.1.x models (kept for backwards compatibility)
   "gemini-3.8-flash": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
   "gemini-3.7-flash": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
   "gemini-3.6-flash": { efforts: ["low", "medium", "high"], defaultEffort: "high" },
@@ -69,8 +87,29 @@ const AGY_VARIANT_BASES: Readonly<
   "gpt-oss-120b": { efforts: ["medium"], defaultEffort: "medium" },
 };
 
-/** Ids that current agy accepts as `--model` values (plus bare aliases we rewrite). */
+/** Ids that current agy accepts as `--model` values (plus legacy ids for resolution). */
 const AGY_LISTED_MODEL_IDS = new Set<string>([
+  "gemini-4-neon-xhigh",
+  "gemini-4-neon-high",
+  "gemini-4-neon-medium",
+  "gemini-4-neon-low",
+  "gemini-4-carbon-high",
+  "gemini-4-carbon-medium",
+  "gemini-4-carbon-low",
+  "gemini-4-hydrogen-xhigh",
+  "gemini-4-hydrogen-high",
+  "gemini-4-hydrogen-medium",
+  "gemini-4-hydrogen-low",
+  "gemini-pro-orchestrator-neon",
+  "gemini-pro-orchestrator",
+  "gemini-pro-orchestrator-argon",
+  "claude-opus-5-5-high",
+  "claude-opus-5-5-medium",
+  "claude-opus-5-5-low",
+  "claude-sonnet-5-5-high",
+  "claude-sonnet-5-5-medium",
+  "claude-sonnet-5-5-low",
+  // Legacy
   "gemini-3.8-flash-high",
   "gemini-3.8-flash-medium",
   "gemini-3.8-flash-low",
@@ -87,8 +126,34 @@ const AGY_LISTED_MODEL_IDS = new Set<string>([
   "gpt-oss-120b-medium",
 ]);
 
-/** Legacy display labels from older agy builds → current slug ids. */
+/** Display labels from current & older agy builds → slug ids. */
 const LEGACY_DISPLAY_TO_SLUG: Readonly<Record<string, string>> = {
+  "Gemini 4 Neon": "gemini-4-neon",
+  "Gemini 4 Neon (XHigh)": "gemini-4-neon-xhigh",
+  "Gemini 4 Neon (High)": "gemini-4-neon-high",
+  "Gemini 4 Neon (Medium)": "gemini-4-neon-medium",
+  "Gemini 4 Neon (Low)": "gemini-4-neon-low",
+  "Gemini 4 Carbon": "gemini-4-carbon",
+  "Gemini 4 Carbon (High)": "gemini-4-carbon-high",
+  "Gemini 4 Carbon (Medium)": "gemini-4-carbon-medium",
+  "Gemini 4 Carbon (Low)": "gemini-4-carbon-low",
+  "Gemini 4 Hydrogen": "gemini-4-hydrogen",
+  "Gemini 4 Hydrogen (XHigh)": "gemini-4-hydrogen-xhigh",
+  "Gemini 4 Hydrogen (High)": "gemini-4-hydrogen-high",
+  "Gemini 4 Hydrogen (Medium)": "gemini-4-hydrogen-medium",
+  "Gemini 4 Hydrogen (Low)": "gemini-4-hydrogen-low",
+  "Gemini Pro Orchestrator (Neon)": "gemini-pro-orchestrator-neon",
+  "Gemini Pro Orchestrator (Carbon)": "gemini-pro-orchestrator",
+  "Gemini Pro Orchestrator (Argon)": "gemini-pro-orchestrator-argon",
+  "Claude Opus 5.5": "claude-opus-5-5",
+  "Claude Opus 5.5 (High)": "claude-opus-5-5-high",
+  "Claude Opus 5.5 (Medium)": "claude-opus-5-5-medium",
+  "Claude Opus 5.5 (Low)": "claude-opus-5-5-low",
+  "Claude Sonnet 5.5": "claude-sonnet-5-5",
+  "Claude Sonnet 5.5 (High)": "claude-sonnet-5-5-high",
+  "Claude Sonnet 5.5 (Medium)": "claude-sonnet-5-5-medium",
+  "Claude Sonnet 5.5 (Low)": "claude-sonnet-5-5-low",
+  // Legacy display labels
   "Gemini 3.8 Flash": "gemini-3.8-flash",
   "Gemini 3.8 Flash (High)": "gemini-3.8-flash-high",
   "Gemini 3.8 Flash (Medium)": "gemini-3.8-flash-medium",
@@ -118,31 +183,32 @@ const LEGACY_DISPLAY_TO_SLUG: Readonly<Record<string, string>> = {
   "GPT-OSS 120B (Medium)": "gpt-oss-120b-medium",
 };
 
-const SLUG_EFFORT_SUFFIX: Record<string, string> = {
-  low: "low",
-  medium: "medium",
-  high: "high",
-  thinking: "thinking",
-  minimal: "minimal",
-  // Accepted as aliases when remapping efforts from other providers.
-  xhigh: "thinking",
-  max: "thinking",
+/** Ordered fallback preferences when remapping an effort onto a model's supported suffixes. */
+const EFFORT_FALLBACK_CANDIDATES: Readonly<Record<string, readonly string[]>> = {
+  low: ["low"],
+  medium: ["medium"],
+  high: ["high"],
+  xhigh: ["xhigh", "high", "thinking"],
+  max: ["max", "xhigh", "high", "thinking"],
+  ultra: ["max", "xhigh", "high", "thinking"],
+  thinking: ["thinking", "high"],
+  minimal: ["minimal", "low"],
 };
 
 const EFFORT_LABELS: Record<string, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
+  xhigh: "XHigh",
+  max: "Max",
   thinking: "Thinking",
   minimal: "Minimal",
-  xhigh: "Thinking",
-  max: "Thinking",
 };
 
-const HAS_PAREN_EFFORT_SUFFIX = /\((Low|Medium|High|Thinking|Minimal)\)\s*$/i;
+const HAS_PAREN_EFFORT_SUFFIX = /\((Low|Medium|High|XHigh|Max|Thinking|Minimal)\)\s*$/i;
 /** Slug id that already encodes effort, with a mistaken paren glued on. */
 const SLUG_WITH_GLUED_PAREN =
-  /^([a-z0-9]+(?:[.-][a-z0-9]+)*-(?:low|medium|high|thinking|minimal))\s+\((?:Low|Medium|High|Thinking|Minimal)\)$/i;
+  /^([a-z0-9]+(?:[.-][a-z0-9]+)*-(?:low|medium|high|xhigh|max|thinking|minimal))\s+\((?:Low|Medium|High|XHigh|Max|Thinking|Minimal)\)$/i;
 const LOOKS_LIKE_SLUG = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i;
 /** Retired Sonnet thinking slug that older steamtrain builds invented. */
 const CLAUDE_SONNET_THINKING_ALIAS = /^claude-sonnet-4-6-thinking$/i;
@@ -150,24 +216,20 @@ const CLAUDE_SONNET_THINKING_ALIAS = /^claude-sonnet-4-6-thinking$/i;
 const GEMINI_PRO_MEDIUM_ALIAS = /^gemini-3\.1-pro-medium$/i;
 
 function splitSlugEffort(model: string): { base: string; effort?: string } {
-  const match = /^(.*?)-(low|medium|high|thinking|minimal)$/i.exec(model);
+  const match = /^(.*?)-(low|medium|high|xhigh|max|thinking|minimal)$/i.exec(model);
   if (!match?.[1] || !match[2]) return { base: model };
   return { base: match[1], effort: match[2].toLowerCase() };
 }
 
 /**
  * Effort levels that may be baked into a slug for this bare model id.
- * Empty when agy rejects effort suffixes / `--effort` for the model (Claude Sonnet).
+ * Empty when the model already encodes an effort or has no effort variants.
  */
 export function antigravitySlugEffortsForModel(model: string): readonly string[] {
   const resolved = normalizeAntigravityModelId(model);
   const { base, effort } = splitSlugEffort(resolved);
   if (effort || HAS_PAREN_EFFORT_SUFFIX.test(resolved)) return [];
   return AGY_VARIANT_BASES[base.toLowerCase()]?.efforts ?? [];
-}
-
-function defaultSlugEffortForModel(base: string): string | undefined {
-  return AGY_VARIANT_BASES[base.toLowerCase()]?.defaultEffort;
 }
 
 function normalizeAntigravityModelId(model: string): string {
@@ -199,10 +261,8 @@ function repairRetiredAntigravitySlug(id: string): string {
  * Normalize to a slug current agy accepts, baking effort only when the
  * resulting id is a real catalog variant.
  *
- * Never invent suffixes for Claude Sonnet (agy rejects
- * `claude-sonnet-4-6-medium` and does not support `--effort` there).
- * Never invent `gemini-3.1-pro-medium` (pro only has low|high).
- * Never append a parenthetical `(High)` onto a kebab slug.
+ * Never invent suffixes for fixed models (e.g. `claude-sonnet-4-6`,
+ * `gemini-pro-orchestrator`). Never append a parenthetical `(High)` onto a kebab slug.
  */
 export function resolveAntigravityModel(model: string, effort?: string): string {
   const resolved = normalizeAntigravityModelId(model);
@@ -221,15 +281,14 @@ export function resolveAntigravityModel(model: string, effort?: string): string 
   }
 
   if (!variant) {
-    // Fixed models with no effort surface (Claude Sonnet): ignore carried-over efforts.
+    // Fixed models with no effort surface (Orchestrator, legacy Sonnet 4.6): ignore carried-over efforts.
     return resolved;
   }
 
   const requested = effort?.trim() ? effort.trim().toLowerCase() : undefined;
-  const requestedSuffix = requested ? SLUG_EFFORT_SUFFIX[requested] : undefined;
-  const suffix =
-    (requestedSuffix && variant.efforts.includes(requestedSuffix) ? requestedSuffix : undefined) ??
-    variant.defaultEffort;
+  const candidates = requested ? EFFORT_FALLBACK_CANDIDATES[requested] : undefined;
+  const matchedSuffix = candidates?.find((candidate) => variant.efforts.includes(candidate));
+  const suffix = matchedSuffix ?? variant.defaultEffort;
   const candidate = `${base}-${suffix}`;
   if (AGY_LISTED_MODEL_IDS.has(candidate) || variant.efforts.includes(suffix)) {
     // Unknown Title Case display labels still use the legacy paren form.
@@ -260,6 +319,8 @@ export function buildAntigravityRunArgs(opts: AgentRunOptions): string[] {
   return [
     "--model",
     resolveAntigravityModel(opts.model, opts.effort),
+    "--output-format",
+    "stream-json",
     "--dangerously-skip-permissions",
     "--mode",
     "accept-edits",
@@ -270,6 +331,198 @@ export function buildAntigravityRunArgs(opts: AgentRunOptions): string[] {
     "--print",
     opts.prompt,
   ];
+}
+
+function antigravityTokens(usage: AntigravityUsage | undefined): TokenUsage | undefined {
+  if (!usage) return undefined;
+  const tokens: TokenUsage = {};
+  if (usage.input_tokens !== undefined) tokens.input = usage.input_tokens;
+  if (usage.output_tokens !== undefined) tokens.output = usage.output_tokens;
+  if (usage.cache_read_tokens !== undefined) tokens.cacheRead = usage.cache_read_tokens;
+  if (usage.cache_write_tokens !== undefined) tokens.cacheWrite = usage.cache_write_tokens;
+  if (usage.thinking_tokens !== undefined) tokens.reasoning = usage.thinking_tokens;
+  return Object.keys(tokens).length > 0 ? tokens : undefined;
+}
+
+const TOOL_DONE_STATES = new Set(["DONE", "COMPLETED", "SUCCESS"]);
+const TOOL_ERROR_STATES = new Set(["ERROR", "FAILED", "CANCELLED", "CANCELED"]);
+
+/**
+ * Build a stateful mapper for one `agy --output-format stream-json` run.
+ *
+ * Maps agy 1.5+ NDJSON events onto normalized steamtrain events:
+ *  - `init`                             → `session_start`
+ *  - `step_update` (`agent_response`)   → `text_delta`
+ *  - `step_update` (`tool`, ACTIVE)     → `tool_use` (deduped per step_index)
+ *  - `step_update` (`tool`, DONE/ERROR) → `tool_result` (deduped per step_index)
+ *  - `result`                           → `result` (plus `error` on non-SUCCESS)
+ */
+export function createAntigravityMapper(agent: AgentInstanceId = "antigravity"): EventMapper {
+  const toolStarted = new Set<string>();
+  const toolFinished = new Set<string>();
+  const toolNames = new Map<string, string>();
+  let sessionStarted = false;
+
+  return (raw: unknown): AgentEvent[] => {
+    const ts = Date.now();
+    const env = antigravityEnvelope.safeParse(raw);
+    if (!env.success) return [{ kind: "unknown", agent, ts, raw }];
+
+    switch (env.data.event) {
+      case "init": {
+        const parsed = antigravityInit.safeParse(raw);
+        if (!parsed.success) return [{ kind: "unknown", agent, ts, rawType: "init", raw }];
+        if (sessionStarted) return [];
+        sessionStarted = true;
+        return [
+          {
+            kind: "session_start",
+            agent,
+            ts,
+            sessionId: parsed.data.conversation_id,
+            model: parsed.data.init?.model,
+            tools: parsed.data.init?.tools,
+          },
+        ];
+      }
+
+      case "step_update": {
+        const parsed = antigravityStepUpdate.safeParse(raw);
+        if (!parsed.success || !parsed.data.step_update) {
+          return [{ kind: "unknown", agent, ts, rawType: "step_update", raw }];
+        }
+        const update = parsed.data.step_update;
+        const out: AgentEvent[] = [];
+
+        if (update.step_type === "user_input") {
+          return [];
+        }
+
+        if (update.step_type === "agent_response") {
+          if (typeof update.thinking_delta === "string" && update.thinking_delta.length > 0) {
+            out.push({
+              kind: "text_delta",
+              agent,
+              ts,
+              text: update.thinking_delta,
+              thinking: true,
+            });
+          }
+          if (typeof update.text_delta === "string" && update.text_delta.length > 0) {
+            out.push({
+              kind: "text_delta",
+              agent,
+              ts,
+              text: update.text_delta,
+            });
+          }
+          return out;
+        }
+
+        if (update.step_type === "tool") {
+          const name = update.tool_name ?? update.tool_info?.name ?? "tool";
+          const id =
+            update.step_index !== undefined ? `step-${update.step_index}` : `${name}-${ts}`;
+          const state = (update.state ?? "").toUpperCase();
+
+          if (TOOL_DONE_STATES.has(state) || TOOL_ERROR_STATES.has(state)) {
+            if (!toolStarted.has(id)) {
+              toolStarted.add(id);
+              toolNames.set(id, name);
+              out.push({
+                kind: "tool_use",
+                agent,
+                ts,
+                id,
+                name,
+                input: update.tool_info?.parameters,
+              });
+            }
+            if (!toolFinished.has(id)) {
+              toolFinished.add(id);
+              const failed =
+                TOOL_ERROR_STATES.has(state) ||
+                update.tool_info?.error !== undefined ||
+                Boolean(update.error);
+              const output = stringifyContent(
+                update.tool_info?.output ?? update.tool_info?.error ?? update.error ?? "",
+              );
+              out.push({
+                kind: "tool_result",
+                agent,
+                ts,
+                id,
+                name: toolNames.get(id) ?? name,
+                output,
+                isError: failed,
+                status: update.state,
+              });
+            }
+            return out;
+          }
+
+          if (!toolStarted.has(id)) {
+            toolStarted.add(id);
+            toolNames.set(id, name);
+            out.push({
+              kind: "tool_use",
+              agent,
+              ts,
+              id,
+              name,
+              input: update.tool_info?.parameters,
+              status: update.state,
+            });
+          }
+          return out;
+        }
+
+        return [];
+      }
+
+      case "result": {
+        const parsed = antigravityResult.safeParse(raw);
+        if (!parsed.success || !parsed.data.result) {
+          return [{ kind: "unknown", agent, ts, rawType: "result", raw }];
+        }
+        const r = parsed.data.result;
+        const status = (r.status ?? "SUCCESS").toUpperCase();
+        const isError = status !== "SUCCESS" && status !== "OK";
+        const out: AgentEvent[] = [];
+
+        if (isError) {
+          const message = r.error || r.response || `antigravity finished with status ${r.status}`;
+          const category = classifyAgentFailure(message);
+          out.push({
+            kind: "error",
+            agent,
+            ts,
+            message,
+            code: null,
+            category: category === "unknown" ? undefined : category,
+          });
+        }
+
+        out.push({
+          kind: "result",
+          agent,
+          ts,
+          isError,
+          text: r.response,
+          subtype: r.status,
+          durationMs:
+            typeof r.duration_seconds === "number"
+              ? Math.round(r.duration_seconds * 1000)
+              : undefined,
+          tokens: antigravityTokens(r.usage),
+        });
+        return out;
+      }
+
+      default:
+        return [{ kind: "unknown", agent, ts, rawType: env.data.event, raw }];
+    }
+  };
 }
 
 const CONVERSATION_ID_PATTERNS: readonly RegExp[] = [
@@ -303,12 +556,24 @@ export interface RunAntigravityProcessParams {
   lastConversationForCwd?: (cwd: string) => string | undefined;
 }
 
+function tryParseAntigravityJson(line: string): unknown | undefined {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("{")) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return antigravityEnvelope.safeParse(parsed).success ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Plain-text driver for Antigravity print mode.
+ * Driver for Antigravity print mode.
  *
- * agy 1.1.x has no stream-json. We stream stdout lines as text_delta, discover
- * session ids from stderr, and fall back to the on-disk transcript when stdout
- * is empty (known non-TTY drop).
+ * Uses `agy 1.5+`'s native `--output-format stream-json` NDJSON stream when
+ * emitted (giving real streaming deltas, tool calls, session IDs, and token
+ * usage), while transparently falling back to plain-text line streaming +
+ * on-disk transcript recovery for older `agy 1.1.x` installs.
  */
 export async function* runAntigravityProcess(
   params: RunAntigravityProcessParams,
@@ -318,6 +583,8 @@ export async function* runAntigravityProcess(
   const startedAt = Date.now();
   let sessionId = opts.resumeSessionId;
   let emittedSession = false;
+  let sawStreamJson = false;
+  let emittedResult = false;
   const textParts: string[] = [];
   const pendingDeltas: string[] = [];
   let sawStdout = false;
@@ -327,6 +594,7 @@ export async function* runAntigravityProcess(
   const recoverTranscript = params.recoverTranscript ?? recoverAntigravityTranscriptText;
   const lastConversationForCwd =
     params.lastConversationForCwd ?? ((path: string) => lastAntigravityConversationForCwd(path));
+  const mapStreamEvent = createAntigravityMapper(id);
 
   const emitSession = function* (): Generator<AgentEvent> {
     if (emittedSession || !sessionId) return;
@@ -363,14 +631,35 @@ export async function* runAntigravityProcess(
       const found = extractAntigravityConversationId(item.text);
       if (found && !sessionId) {
         sessionId = found;
-        yield* emitSession();
-        yield* flushPendingDeltas();
+        if (!sawStreamJson) {
+          yield* emitSession();
+          yield* flushPendingDeltas();
+        }
       }
       continue;
     }
 
     if (item.kind === "line") {
       sawStdout = true;
+      const jsonEvent = tryParseAntigravityJson(item.line);
+      if (jsonEvent !== undefined) {
+        sawStreamJson = true;
+        for (const event of mapStreamEvent(jsonEvent)) {
+          if (event.kind === "session_start") {
+            emittedSession = true;
+            if (event.sessionId) sessionId = event.sessionId;
+          } else if (event.kind === "text_delta" && !event.thinking) {
+            textParts.push(event.text);
+          } else if (event.kind === "result") {
+            emittedResult = true;
+          } else if (event.kind === "error") {
+            sawError = true;
+          }
+          yield event;
+        }
+        continue;
+      }
+
       textParts.push(item.line);
       if (emittedSession || sessionId) {
         if (!emittedSession) yield* emitSession();
@@ -431,21 +720,30 @@ export async function* runAntigravityProcess(
         return;
       }
       if ((item.code ?? 0) !== 0) {
-        sawError = true;
-        yield* emitSession();
-        yield* flushPendingDeltas();
-        yield {
-          kind: "error",
-          agent: id,
-          ts,
-          message: `'${binary}' exited with code ${item.code}${stderrTail}`,
-          stderr: stderr || undefined,
-          code: item.code,
-        };
+        if (!sawError) {
+          sawError = true;
+          yield* emitSession();
+          yield* flushPendingDeltas();
+          const message = `'${binary}' exited with code ${item.code}${stderrTail}`;
+          const category = classifyAgentFailure(`${message}\n${stderr}`);
+          yield {
+            kind: "error",
+            agent: id,
+            ts,
+            message,
+            stderr: stderr || undefined,
+            code: item.code,
+            category: category === "unknown" ? undefined : category,
+          };
+        }
         return;
       }
 
-      let text = textParts.join("\n").trim();
+      if (sawStreamJson && emittedResult) {
+        return;
+      }
+
+      let text = (sawStreamJson ? textParts.join("") : textParts.join("\n")).trim();
       if (!text || !sawStdout) {
         const recovered = recoverTranscript({
           cwd,
@@ -485,8 +783,6 @@ export async function* runAntigravityProcess(
         isError: false,
         text,
         durationMs: Date.now() - startedAt,
-        // agy print mode does not report token usage / cost on stdout or in
-        // transcript PLANNER_RESPONSE lines (as of 1.1.x).
       };
     }
   }
@@ -495,8 +791,8 @@ export async function* runAntigravityProcess(
 export class AntigravityAdapter implements AgentAdapter {
   readonly id: AgentId = "antigravity";
   readonly binary: string;
-  /** Prefer Gemini 3.6 Flash at High effort; users can switch to the base id + effort. */
-  readonly defaultModel = "gemini-3.6-flash-high";
+  /** Prefer Gemini 4 Neon at High effort; users can switch to the base id + effort. */
+  readonly defaultModel = "gemini-4-neon-high";
   readonly supportsResume = true;
 
   constructor(binary = "agy") {

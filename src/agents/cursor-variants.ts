@@ -28,7 +28,7 @@ class CursorVariantCacheStore {
     if (value === null) {
       this.cache = null;
     } else {
-      this.cache = { models: value, fetchedAt: Date.now(), binary: "agent" };
+      this.cache = { models: value, fetchedAt: Date.now(), binary: "cursor-agent" };
     }
   }
 
@@ -134,7 +134,7 @@ function fetchCursorListModels(binary: string): Promise<string> {
 }
 
 /** Load model metadata from the local Cursor Agent CLI. Returns false when unavailable. */
-export async function refreshCursorVariantCache(binary = "agent"): Promise<boolean> {
+export async function refreshCursorVariantCache(binary = "cursor-agent"): Promise<boolean> {
   if (store.refreshInFlight) return store.refreshInFlight;
 
   store.refreshInFlight = (async () => {

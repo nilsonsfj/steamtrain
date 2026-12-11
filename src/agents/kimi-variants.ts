@@ -141,7 +141,9 @@ export async function refreshKimiVariantCache(binary = "kimi"): Promise<boolean>
   store.refreshInFlight = (async () => {
     try {
       const output = await fetchKimiProviderList(binary);
-      store.models = parseKimiProviderList(output);
+      const models = parseKimiProviderList(output);
+      if (models.size === 0) return false;
+      store.models = models;
       return true;
     } catch {
       return false;

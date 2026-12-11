@@ -23,13 +23,26 @@ const AGENT: AgentInstanceId = "cursor";
 
 /**
  * Known Cursor Agent CLI models (used by `/model` and autocomplete).
- * Live installs refresh via `agent --list-models`; keep this list current for
- * offline / doctor-failed pickers. Opus 5 added to match Claude Code 2.1.219+.
+ * Live installs refresh via `cursor-agent --list-models`; keep this list
+ * current for offline / doctor-failed pickers.
  */
 export const CURSOR_MODELS: readonly AgentModel[] = [
   { id: "auto", name: "Auto (default)" },
   { id: "composer-2.5", name: "Composer 2.5" },
   { id: "composer-2.5-fast", name: "Composer 2.5 Fast" },
+  { id: "claude-fable-5-2-thinking-high", name: "Claude Fable 5.2 Thinking High" },
+  { id: "claude-opus-5-5-thinking-high", name: "Claude Opus 5.5 Thinking High" },
+  { id: "claude-sonnet-5-5-high", name: "Claude Sonnet 5.5 High" },
+  { id: "gpt-6.2-sol", name: "GPT 6.2 Sol" },
+  { id: "gpt-6.2-astra", name: "GPT 6.2 Astra" },
+  { id: "gpt-6.1-sol", name: "GPT 6.1 Sol" },
+  { id: "gpt-6.1-terra", name: "GPT 6.1 Terra" },
+  { id: "gpt-6-astra", name: "GPT 6 Astra" },
+  { id: "gpt-6-sol", name: "GPT 6 Sol" },
+  { id: "gpt-6-luna", name: "GPT 6 Luna" },
+  { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+  { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+  { id: "grok-4.7", name: "Grok 4.7" },
   { id: "cursor-grok-4.5-high", name: "Cursor Grok 4.5" },
   { id: "grok-4.5", name: "Grok 4.5" },
   { id: "claude-fable-5-thinking-high", name: "Claude Fable 5 Thinking High" },
@@ -270,7 +283,7 @@ export class CursorAgentAdapter implements AgentAdapter {
   readonly defaultModel = "composer-2.5";
   readonly supportsResume = true;
 
-  constructor(binary = "agent") {
+  constructor(binary = "cursor-agent") {
     this.binary = binary;
   }
 

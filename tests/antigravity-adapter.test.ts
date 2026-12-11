@@ -18,11 +18,13 @@ describe("buildAntigravityRunArgs", () => {
     expect(
       buildAntigravityRunArgs({
         prompt: "hello world",
-        model: "gemini-3.6-flash-high",
+        model: "gemini-4-neon-high",
       }),
     ).toEqual([
       "--model",
-      "gemini-3.6-flash-high",
+      "gemini-4-neon-high",
+      "--output-format",
+      "stream-json",
       "--dangerously-skip-permissions",
       "--mode",
       "accept-edits",
@@ -43,6 +45,8 @@ describe("buildAntigravityRunArgs", () => {
     ).toEqual([
       "--model",
       "gemini-3.5-flash-low",
+      "--output-format",
+      "stream-json",
       "--dangerously-skip-permissions",
       "--mode",
       "accept-edits",
@@ -67,6 +71,8 @@ describe("buildAntigravityRunArgs", () => {
     ).toEqual([
       "--model",
       "gemini-3.1-pro-high",
+      "--output-format",
+      "stream-json",
       "--dangerously-skip-permissions",
       "--mode",
       "accept-edits",
@@ -584,7 +590,7 @@ describe("AntigravityAdapter metadata", () => {
     const adapter = new AntigravityAdapter();
     expect(adapter.id).toBe("antigravity");
     expect(adapter.binary).toBe("agy");
-    expect(adapter.defaultModel).toBe("gemini-3.6-flash-high");
+    expect(adapter.defaultModel).toBe("gemini-4-neon-high");
     expect(adapter.supportsResume).toBe(true);
     expect(ANTIGRAVITY_MODELS.some((m) => m.id === adapter.defaultModel)).toBe(true);
   });

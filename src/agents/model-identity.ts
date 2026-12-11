@@ -101,6 +101,18 @@ interface FamilySeed {
 const FAMILY_SEEDS: readonly FamilySeed[] = [
   // ── Claude frontier ──────────────────────────────────────────────────
   {
+    id: "claude-fable-5.2",
+    name: "Claude Fable 5.2",
+    aliases: ["fable", "fable 5.2", "fable-5.2", "claude fable 5.2", "claude-fable-5-2"],
+    reference: { provider: "claude", modelId: "claude-fable-5-2" },
+    also: {
+      claude: ["fable", "fable[1m]", "claude-fable-5-2[1m]"],
+      opencode: ["opencode/claude-fable-5-2"],
+      cursor: ["claude-fable-5-2-thinking-high"],
+    },
+    classes: ["ultrathinker", "thinker", "deep-reviewer", "implementer"],
+  },
+  {
     id: "claude-fable-5.1",
     name: "Claude Fable 5.1",
     aliases: ["fable 5.1", "fable-5.1", "claude fable 5.1", "claude-fable-5-1"],
@@ -111,18 +123,28 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
   {
     id: "claude-opus-5.5",
     name: "Claude Opus 5.5",
-    aliases: ["opus 5.5", "opus-5.5", "opus5.5", "claude opus 5.5", "claude-opus-5-5"],
+    aliases: ["opus", "opus 5.5", "opus-5.5", "opus5.5", "claude opus 5.5", "claude-opus-5-5"],
     reference: { provider: "claude", modelId: "claude-opus-5-5" },
-    also: { opencode: ["opencode/claude-opus-5-5"] },
+    also: {
+      claude: ["opus", "opus[1m]", "claude-opus-5-5[1m]"],
+      opencode: ["opencode/claude-opus-5-5"],
+      cursor: ["claude-opus-5-5-thinking-high"],
+      antigravity: [
+        "claude-opus-5-5-high",
+        "claude-opus-5-5-medium",
+        "claude-opus-5-5-low",
+        "claude-opus-5-5",
+      ],
+    },
     classes: ["deep-reviewer", "reviewer", "thinker", "implementer", "ultrathinker"],
   },
   {
     id: "claude-fable-5",
     name: "Claude Fable 5",
-    aliases: ["fable", "fable 5", "claude fable 5", "claude-fable-5"],
+    aliases: ["fable 5", "claude fable 5", "claude-fable-5"],
     reference: { provider: "claude", modelId: "claude-fable-5" },
     also: {
-      claude: ["fable", "fable[1m]", "claude-fable-5[1m]"],
+      claude: ["claude-fable-5[1m]"],
       opencode: ["opencode/claude-fable-5"],
       cursor: ["claude-fable-5-thinking-high"],
     },
@@ -131,10 +153,10 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
   {
     id: "claude-opus-5",
     name: "Claude Opus 5",
-    aliases: ["opus 5", "opus-5", "opus5", "claude opus 5", "claude-opus-5", "opus"],
+    aliases: ["opus 5", "opus-5", "opus5", "claude opus 5", "claude-opus-5"],
     reference: { provider: "claude", modelId: "claude-opus-5" },
     also: {
-      claude: ["opus", "opus[1m]", "claude-opus-5[1m]"],
+      claude: ["claude-opus-5[1m]"],
       opencode: ["opencode/claude-opus-5"],
       kiro: ["claude-opus-5"],
       cursor: ["claude-opus-5-thinking-high"],
@@ -204,12 +226,30 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
     classes: ["thinker"],
   },
   {
+    id: "claude-sonnet-5.5",
+    name: "Claude Sonnet 5.5",
+    aliases: ["sonnet", "sonnet 5.5", "sonnet-5.5", "claude sonnet 5.5", "claude-sonnet-5-5"],
+    reference: { provider: "claude", modelId: "claude-sonnet-5-5" },
+    also: {
+      claude: ["sonnet", "sonnet[1m]", "claude-sonnet-5-5[1m]"],
+      opencode: ["opencode/claude-sonnet-5-5"],
+      cursor: ["claude-sonnet-5-5-high"],
+      antigravity: [
+        "claude-sonnet-5-5-high",
+        "claude-sonnet-5-5-medium",
+        "claude-sonnet-5-5-low",
+        "claude-sonnet-5-5",
+      ],
+    },
+    classes: ["implementer", "balanced"],
+  },
+  {
     id: "claude-sonnet-5",
     name: "Claude Sonnet 5",
-    aliases: ["sonnet 5", "sonnet-5", "claude sonnet 5", "claude-sonnet-5", "sonnet"],
+    aliases: ["sonnet 5", "sonnet-5", "claude sonnet 5", "claude-sonnet-5"],
     reference: { provider: "claude", modelId: "claude-sonnet-5" },
     also: {
-      claude: ["sonnet", "sonnet[1m]", "claude-sonnet-5[1m]"],
+      claude: ["claude-sonnet-5[1m]"],
       opencode: ["opencode/claude-sonnet-5"],
       kiro: ["claude-sonnet-5"],
       cursor: ["claude-sonnet-5-high"],
@@ -253,19 +293,30 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
     classes: ["implementer", "balanced"],
   },
   {
+    id: "claude-haiku-5.5",
+    name: "Claude Haiku 5.5",
+    aliases: [
+      "haiku",
+      "haiku 5.5",
+      "haiku-5.5",
+      "claude haiku 5.5",
+      "claude-haiku-5-5",
+      "claude-haiku-5.5",
+    ],
+    reference: { provider: "claude", modelId: "claude-haiku-5-5" },
+    also: {
+      claude: ["haiku"],
+      opencode: ["opencode/claude-haiku-5-5"],
+    },
+    classes: ["simple"],
+  },
+  {
     id: "claude-haiku-4.5",
     name: "Claude Haiku 4.5",
-    aliases: [
-      "haiku 4.5",
-      "haiku-4.5",
-      "claude haiku 4.5",
-      "claude-haiku-4-5",
-      "claude-haiku-4.5",
-      "haiku",
-    ],
+    aliases: ["haiku 4.5", "haiku-4.5", "claude haiku 4.5", "claude-haiku-4-5", "claude-haiku-4.5"],
     reference: { provider: "claude", modelId: "claude-haiku-4-5" },
     also: {
-      claude: ["haiku", "claude-haiku-4-5-20251001"],
+      claude: ["claude-haiku-4-5-20251001"],
       opencode: ["opencode/claude-haiku-4-5"],
       kiro: ["claude-haiku-4.5"],
     },
@@ -281,11 +332,43 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
 
   // ── GPT / Codex ──────────────────────────────────────────────────────
   {
+    id: "gpt-6.2-astra",
+    name: "GPT-6.2 Astra",
+    aliases: ["gpt 6.2 astra", "gpt-6.2-astra", "gpt6.2astra"],
+    reference: { provider: "codex", modelId: "gpt-6.2-astra" },
+    also: { opencode: ["opencode/gpt-6.2-astra"], cursor: ["gpt-6.2-astra"] },
+    classes: ["ultrathinker", "deep-reviewer", "thinker"],
+  },
+  {
+    id: "gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
+    aliases: ["gpt 6.2 sol", "gpt-6.2-sol", "gpt6.2sol", "gpt-6.2"],
+    reference: { provider: "codex", modelId: "gpt-6.2-sol" },
+    also: { opencode: ["opencode/gpt-6.2-sol"], cursor: ["gpt-6.2-sol"] },
+    classes: ["implementer", "balanced", "reviewer", "deep-reviewer", "thinker", "ultrathinker"],
+  },
+  {
+    id: "gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
+    aliases: ["gpt 6.1 sol", "gpt-6.1-sol", "gpt6.1sol", "gpt-6.1"],
+    reference: { provider: "codex", modelId: "gpt-6.1-sol" },
+    also: { opencode: ["opencode/gpt-6.1-sol"], cursor: ["gpt-6.1-sol"] },
+    classes: ["implementer", "balanced", "reviewer", "thinker"],
+  },
+  {
+    id: "gpt-6.1-terra",
+    name: "GPT-6.1 Terra",
+    aliases: ["gpt 6.1 terra", "gpt-6.1-terra", "gpt6.1terra"],
+    reference: { provider: "codex", modelId: "gpt-6.1-terra" },
+    also: { opencode: ["opencode/gpt-6.1-terra"], cursor: ["gpt-6.1-terra"] },
+    classes: ["implementer", "balanced", "reviewer"],
+  },
+  {
     id: "gpt-6-astra",
     name: "GPT-6 Astra",
     aliases: ["gpt 6 astra", "gpt-6-astra", "gpt6astra"],
     reference: { provider: "codex", modelId: "gpt-6-astra" },
-    also: { opencode: ["opencode/gpt-6-astra"] },
+    also: { opencode: ["opencode/gpt-6-astra"], cursor: ["gpt-6-astra"] },
     classes: ["ultrathinker", "deep-reviewer", "thinker"],
   },
   {
@@ -293,7 +376,7 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
     name: "GPT-6 Sol",
     aliases: ["gpt 6 sol", "gpt-6-sol", "gpt6sol", "gpt-6"],
     reference: { provider: "codex", modelId: "gpt-6-sol" },
-    also: { opencode: ["opencode/gpt-6-sol"] },
+    also: { opencode: ["opencode/gpt-6-sol"], cursor: ["gpt-6-sol"] },
     classes: ["implementer", "balanced", "reviewer", "thinker"],
   },
   {
@@ -301,7 +384,10 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
     name: "GPT-6 Luna",
     aliases: ["gpt 6 luna", "gpt-6-luna", "gpt6luna"],
     reference: { provider: "codex", modelId: "gpt-6-luna" },
-    also: { opencode: ["opencode/gpt-6-luna"] },
+    also: {
+      opencode: ["opencode/gpt-6-luna", "opencode-go/gpt-6-luna"],
+      cursor: ["gpt-6-luna"],
+    },
     classes: ["simple", "balanced"],
   },
   {
@@ -459,6 +545,69 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
   },
 
   // ── Gemini ───────────────────────────────────────────────────────────
+  {
+    id: "gemini-4-carbon",
+    name: "Gemini 4 Carbon",
+    aliases: ["gemini 4 carbon", "gemini-4-carbon", "gemini carbon"],
+    reference: { provider: "antigravity", modelId: "gemini-4-carbon-high" },
+    also: {
+      antigravity: [
+        "gemini-4-carbon",
+        "gemini-4-carbon-medium",
+        "gemini-4-carbon-low",
+        "Gemini 4 Carbon",
+        "Gemini 4 Carbon (High)",
+        "Gemini 4 Carbon (Medium)",
+        "Gemini 4 Carbon (Low)",
+      ],
+      opencode: ["opencode/gemini-4-carbon"],
+      cursor: ["gemini-4-carbon"],
+    },
+    classes: ["thinker", "ultrathinker", "deep-reviewer", "balanced"],
+  },
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    aliases: ["gemini 4 neon", "gemini-4-neon", "gemini neon", "gemini 4", "gemini-4"],
+    reference: { provider: "antigravity", modelId: "gemini-4-neon-high" },
+    also: {
+      antigravity: [
+        "gemini-4-neon",
+        "gemini-4-neon-xhigh",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-low",
+        "Gemini 4 Neon",
+        "Gemini 4 Neon (XHigh)",
+        "Gemini 4 Neon (High)",
+        "Gemini 4 Neon (Medium)",
+        "Gemini 4 Neon (Low)",
+      ],
+      opencode: ["opencode/gemini-4-neon"],
+      cursor: ["gemini-4-neon"],
+    },
+    classes: ["implementer", "balanced", "reviewer"],
+  },
+  {
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    aliases: ["gemini 4 hydrogen", "gemini-4-hydrogen", "gemini hydrogen"],
+    reference: { provider: "antigravity", modelId: "gemini-4-hydrogen-high" },
+    also: {
+      antigravity: [
+        "gemini-4-hydrogen",
+        "gemini-4-hydrogen-xhigh",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-hydrogen-low",
+        "Gemini 4 Hydrogen",
+        "Gemini 4 Hydrogen (XHigh)",
+        "Gemini 4 Hydrogen (High)",
+        "Gemini 4 Hydrogen (Medium)",
+        "Gemini 4 Hydrogen (Low)",
+      ],
+      opencode: ["opencode/gemini-4-hydrogen"],
+    },
+    classes: ["simple", "balanced", "implementer"],
+  },
   {
     id: "gemini-3.8-flash",
     name: "Gemini 3.8 Flash",
@@ -911,10 +1060,15 @@ export function modelFamilies(): readonly ModelFamily[] {
   return cachedFamilies;
 }
 
-/** Test helper: drop the lazy family cache after catalog mutations. */
-export function clearModelFamilyCacheForTests(): void {
+/** Invalidate the lazy family & alias index caches (e.g. after live catalog refresh). */
+export function invalidateModelFamilyCache(): void {
   cachedFamilies = undefined;
   aliasIndexCache = undefined;
+}
+
+/** Test helper: drop the lazy family cache after catalog mutations. */
+export function clearModelFamilyCacheForTests(): void {
+  invalidateModelFamilyCache();
 }
 
 type AliasHit = { family: ModelFamily; score: number };
@@ -1059,15 +1213,20 @@ export function nativeModelForProvider(
   provider: AgentProviderId,
   modelQuery: string,
 ): string | undefined {
-  const family = findModelFamily(modelQuery);
+  const trimmed = modelQuery.trim();
+  const family = findModelFamily(trimmed);
   if (family) {
+    // Literal exact match first so context-window / bracket suffixes like
+    // `claude-opus-5[1m]` are not silently collapsed to `claude-opus-5`.
+    const literal = family.offerings.find((o) => o.provider === provider && o.modelId === trimmed);
+    if (literal) return literal.modelId;
     const exact = family.offerings.find(
-      (o) => o.provider === provider && offeringModelMatchesQuery(o.modelId, modelQuery),
+      (o) => o.provider === provider && offeringModelMatchesQuery(o.modelId, trimmed),
     );
     if (exact) return exact.modelId;
     const offering = family.offerings.find((o) => o.provider === provider);
     if (offering) return offering.modelId;
   }
-  const direct = findDirectCatalogMatches(modelQuery).find((m) => m.provider === provider);
+  const direct = findDirectCatalogMatches(trimmed).find((m) => m.provider === provider);
   return direct?.modelId;
 }

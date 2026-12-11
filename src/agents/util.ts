@@ -104,3 +104,28 @@ export class RecentSessionTotals<T> {
     }
   }
 }
+
+const EFFORT_RANK: Record<string, number> = {
+  none: 0,
+  minimal: 1,
+  low: 2,
+  medium: 3,
+  high: 4,
+  xhigh: 5,
+  max: 6,
+  ultra: 7,
+  thinking: 8,
+};
+
+/** Sort reasoning effort names in ascending intensity order (unknown names last, alphabetical). */
+export function sortEfforts(efforts: Iterable<string>): string[] {
+  const unique = [...new Set(efforts)];
+  return unique.sort((a, b) => {
+    const ra = EFFORT_RANK[a.toLowerCase()];
+    const rb = EFFORT_RANK[b.toLowerCase()];
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return a.localeCompare(b);
+  });
+}

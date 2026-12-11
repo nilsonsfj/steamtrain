@@ -111,7 +111,9 @@ export async function refreshMimoVariantCache(binary = "mimo"): Promise<boolean>
     try {
       // Same verbose block format as OpenCode (MiMo is an OpenCode fork).
       const output = await fetchMimoModelsVerbose(binary);
-      store.models = parseOpencodeModelsVerbose(output);
+      const models = parseOpencodeModelsVerbose(output);
+      if (models.size === 0) return false;
+      store.models = models;
       return true;
     } catch {
       return false;

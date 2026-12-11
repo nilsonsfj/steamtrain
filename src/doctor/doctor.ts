@@ -1,7 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { constants, access } from "node:fs/promises";
+import { constants, access, stat } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
-import { DEFAULT_AGENT_BINARY, resolveAgentInstances } from "../agents/config";
+import {
+  DEFAULT_AGENT_BINARY,
+  FALLBACK_AGENT_BINARIES,
+  resolveAgentInstances,
+} from "../agents/config";
 import { firstLine } from "../agents/util";
 import type { SteamtrainConfig } from "../config/types";
 import type { AgentInstanceId, AgentProviderId } from "../types/events";
@@ -85,12 +89,14 @@ function killVersionChild(child: ChildProcess): void {
   }
 }
 
-/** Resolve a command to an absolute, executable path by scanning PATH. */
-export async function resolveBinary(name: string): Promise<string | undefined> {
+/** Resolve a command to an absolute, executable regular file by scanning PATH. */
+export async function resolveBinary(
+  name: string,
+  pathEnv: string = process.env.PATH ?? "",
+): Promise<string | undefined> {
   if (name.includes("/") || isAbsolute(name)) {
     return (await isExecutable(name)) ? name : undefined;
   }
-  const pathEnv = process.env.PATH ?? "";
   const exts =
     process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
   for (const dir of pathEnv.split(delimiter)) {
@@ -105,11 +111,28 @@ export async function resolveBinary(name: string): Promise<string | undefined> {
 
 async function isExecutable(path: string): Promise<boolean> {
   try {
+    const info = await stat(path);
+    if (!info.isFile()) return false;
     await access(path, constants.X_OK);
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Detect known cross-CLI binary collisions. Grok Build installs `~/.grok/bin/agent`
+ * alongside `grok`, which collides with Cursor's legacy `agent` alias.
+ */
+function isCollidingBinary(
+  provider: AgentProviderId,
+  binaryPath: string,
+  versionText: string,
+): boolean {
+  if (provider !== "cursor") return false;
+  if (/[\\/]\.grok[\\/]bin[\\/]agent(?:\.exe)?$/i.test(binaryPath)) return true;
+  if (/^grok\b/i.test(versionText.trim())) return true;
+  return false;
 }
 
 interface VersionRun {
@@ -179,8 +202,30 @@ export async function checkAgent(
   options: { provider: AgentProviderId; label?: string; env?: Record<string, string> },
 ): Promise<DoctorResult> {
   const provider = options.provider;
-  const binaryPath = await resolveBinary(binary);
-  if (!binaryPath) {
+  const pathEnv = options.env?.PATH ?? process.env.PATH ?? "";
+  const fallbacks =
+    binary === DEFAULT_AGENT_BINARY[provider] ? (FALLBACK_AGENT_BINARIES[provider] ?? []) : [];
+  const candidates = [binary, ...fallbacks];
+
+  let resolvedBinary = binary;
+  let binaryPath: string | undefined;
+  let versionRun: VersionRun | undefined;
+
+  for (const candidate of candidates) {
+    const foundPath = await resolveBinary(candidate, pathEnv);
+    if (!foundPath) continue;
+    const run = await runVersion(foundPath, options.env);
+    const firstOut = firstLine(run.stdout) || firstLine(run.stderr);
+    if (isCollidingBinary(provider, foundPath, firstOut)) {
+      continue;
+    }
+    resolvedBinary = candidate;
+    binaryPath = foundPath;
+    versionRun = run;
+    break;
+  }
+
+  if (!binaryPath || !versionRun) {
     const fix = installHint(provider);
     return {
       agent,
@@ -194,16 +239,16 @@ export async function checkAgent(
     };
   }
 
-  const run = await runVersion(binaryPath, options.env);
+  const run = versionRun;
   if (run.timedOut) {
     return {
       agent,
       provider,
       label: options.label,
       status: "unknown_error",
-      binary,
+      binary: resolvedBinary,
       binaryPath,
-      message: `'${binary} --version' timed out`,
+      message: `'${resolvedBinary} --version' timed out`,
       detail: "The binary is on PATH but did not respond — check the install.",
     };
   }
@@ -215,7 +260,7 @@ export async function checkAgent(
       provider,
       label: options.label,
       status: "ok",
-      binary,
+      binary: resolvedBinary,
       binaryPath,
       version: firstLine(run.stdout) || firstLine(run.stderr) || "unknown",
       message: "ready",
@@ -229,7 +274,7 @@ export async function checkAgent(
       provider,
       label: options.label,
       status: "not_authenticated",
-      binary,
+      binary: resolvedBinary,
       binaryPath,
       message: "not authenticated",
       detail: fix.detail,
@@ -242,9 +287,9 @@ export async function checkAgent(
     provider,
     label: options.label,
     status: "unknown_error",
-    binary,
+    binary: resolvedBinary,
     binaryPath,
-    message: `'${binary} --version' exited ${run.code}`,
+    message: `'${resolvedBinary} --version' exited ${run.code}`,
     detail: firstLine(run.stderr) || "Run the command manually to see the error.",
   };
 }
@@ -312,7 +357,7 @@ function installHint(agent: AgentProviderId): FixHint {
     case "cursor":
       return {
         detail:
-          "Install Cursor Agent CLI (curl https://cursor.com/install -fsS | bash) and ensure `agent` is on PATH.",
+          "Install Cursor Agent CLI (curl https://cursor.com/install -fsS | bash) and ensure `cursor-agent` (or `agent`) is on PATH.",
         command: "curl https://cursor.com/install -fsS | bash",
       };
     case "antigravity":
@@ -370,8 +415,8 @@ function authHint(agent: AgentProviderId): FixHint {
       };
     case "cursor":
       return {
-        detail: "Run `agent login`, or set CURSOR_API_KEY.",
-        command: "agent login",
+        detail: "Run `cursor-agent login`, or set CURSOR_API_KEY.",
+        command: "cursor-agent login",
       };
     case "antigravity":
       return {

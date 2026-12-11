@@ -58,8 +58,9 @@ function excerpt(text: string): string {
 function probeRequest(
   instance: ResolvedApiInstance,
   apiKey: string,
+  env: Record<string, string | undefined>,
 ): { url: string; headers: Record<string, string> } {
-  const base = resolveLlmBaseUrl(instance.provider, instance.baseUrl);
+  const base = resolveLlmBaseUrl(instance.provider, instance.baseUrl, env);
   if (instance.provider === "anthropic") {
     const root = base.replace(/\/v1$/, "");
     return {
@@ -111,7 +112,7 @@ export async function checkApi(
     };
   }
 
-  const { url, headers } = probeRequest(instance, apiKey);
+  const { url, headers } = probeRequest(instance, apiKey, env);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   timer.unref?.();

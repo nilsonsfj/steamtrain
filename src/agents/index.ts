@@ -62,6 +62,7 @@ export {
   ANTIGRAVITY_MODELS,
   antigravitySlugEffortsForModel,
   buildAntigravityRunArgs,
+  createAntigravityMapper,
   extractAntigravityConversationId,
   formatAntigravityPrintTimeout,
   resolveAntigravityModel,
@@ -70,6 +71,7 @@ export {
 export {
   DEFAULT_AGENT_BINARY,
   DEFAULT_AGENT_LABEL,
+  FALLBACK_AGENT_BINARIES,
   agentUiLabel,
   defaultAgentInstance,
   resolveAgentInstance,
@@ -122,6 +124,7 @@ export {
   familyForProviderModel,
   findDirectCatalogMatches,
   findModelFamily,
+  invalidateModelFamilyCache,
   modelFamilies,
   modelFamilyById,
   nativeModelForProvider,

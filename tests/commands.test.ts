@@ -206,7 +206,7 @@ describe("executeSlashCommand", () => {
     expect(result.handled).toBe(true);
     expect(updateWorkflowStep).toHaveBeenCalledWith("plan", {
       agent: "codex",
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
       effort: undefined,
     });
   });
@@ -217,7 +217,7 @@ describe("executeSlashCommand", () => {
     expect(result.handled).toBe(true);
     expect(updateWorkspace).toHaveBeenCalledWith("plan", {
       agent: "codex",
-      model: "gpt-5.5",
+      model: "gpt-6.2-sol",
     });
   });
 

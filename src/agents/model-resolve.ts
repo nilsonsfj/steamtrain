@@ -262,15 +262,23 @@ function candidatesForModelQuery(
 ): ResolvedModelCandidate[] {
   const family = findModelFamily(modelQuery);
   if (family) {
-    // Prefer offerings that literally match the query (e.g. keep
-    // `gemini-3.6-flash-medium` instead of collapsing to the family reference).
+    // Prefer literal exact matches (preserving `[1m]` etc.), then normalized
+    // matches (e.g. keep `gemini-4-neon-medium`), before falling back to the
+    // family reference.
+    const trimmed = modelQuery.trim();
+    const literalExact: ModelOffering[] = [];
     const exact: ModelOffering[] = [];
     const rest: ModelOffering[] = [];
     for (const offering of family.offerings) {
-      if (offeringModelMatchesQuery(offering.modelId, modelQuery)) exact.push(offering);
+      if (offering.modelId === trimmed) literalExact.push(offering);
+      else if (offeringModelMatchesQuery(offering.modelId, trimmed)) exact.push(offering);
       else rest.push(offering);
     }
-    return offeringsToCandidates(exact.length > 0 ? [...exact, ...rest] : family.offerings, {
+    const ordered =
+      literalExact.length > 0 || exact.length > 0
+        ? [...literalExact, ...exact, ...rest]
+        : family.offerings;
+    return offeringsToCandidates(ordered, {
       ...opts,
       family,
       reason: opts.reason ?? "preferred",
@@ -455,8 +463,11 @@ export function resolveModelBinding(
     // translated family offering, catalog membership, or unknown custom id.
     const translated = nativeModelForProvider(provider, request.model!);
     const inCatalog = modelIdsForAgent(request.agent!, config).includes(request.model!);
-    const pinnedModel =
-      translated ?? (inCatalog ? request.model! : family ? undefined : request.model!);
+    // When the caller pinned a literal catalog id (e.g. `claude-opus-5-5[1m]`),
+    // preserve it verbatim rather than collapsing onto a bare family offering.
+    const pinnedModel = inCatalog
+      ? request.model!
+      : (translated ?? (family ? undefined : request.model!));
 
     if (pinnedModel && isReady(request.agent!)) {
       const pinnedFamily = familyForProviderModel(provider, pinnedModel) ?? family ?? undefined;
@@ -520,6 +531,10 @@ export function resolveModelBinding(
     }
   }
 
+  // Snapshot primary-tier candidates before appending explicit fallbackModels
+  // so `preferAgent` never promotes a fallback model ahead of the requested one.
+  const primaryKeys = new Set(candidates.map(candidateKey));
+
   // ── Explicit fallbackModels ──────────────────────────────────────────
   for (const fb of request.fallbackModels ?? []) {
     if (!fb || !fb.trim()) continue;
@@ -551,9 +566,10 @@ export function resolveModelBinding(
     };
   }
 
-  // Prefer preferAgent if present in the ready list.
+  // Prefer preferAgent among primary-tier candidates (never promote a fallback
+  // model ahead of the requested primary model).
   if (preferAgent) {
-    const idx = ready.findIndex((c) => c.agent === preferAgent);
+    const idx = ready.findIndex((c) => c.agent === preferAgent && primaryKeys.has(candidateKey(c)));
     if (idx > 0) {
       const [preferred] = ready.splice(idx, 1);
       if (preferred) ready.unshift(preferred);

@@ -657,6 +657,6 @@ describe("opencode-variants JSON parser (M41)", () => {
     expect(models.size).toBe(1);
     const info = models.get("opencode/mimo-v2.5-pro");
     expect(info).toBeDefined();
-    expect(info?.efforts).toEqual(["high", "low"]);
+    expect(info?.efforts).toEqual(["low", "high"]);
   });
 });

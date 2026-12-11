@@ -22,9 +22,16 @@ export const DEFAULT_AGENT_BINARY: Record<AgentProviderId, string> = {
   kiro: "kiro-cli",
   mimo: "mimo",
   kimi: "kimi",
-  cursor: "agent",
+  // Prefer `cursor-agent` over `agent`: Grok Build also installs an `agent`
+  // shim (`~/.grok/bin/agent`), so `cursor-agent` avoids binary collision.
+  cursor: "cursor-agent",
   antigravity: "agy",
   grok: "grok",
+};
+
+/** Fallback executable names tried by doctor when the primary default is absent. */
+export const FALLBACK_AGENT_BINARIES: Partial<Record<AgentProviderId, readonly string[]>> = {
+  cursor: ["agent"],
 };
 
 /**

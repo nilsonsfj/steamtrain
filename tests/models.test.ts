@@ -196,12 +196,12 @@ describe("model names", () => {
   it("uses only the live Codex catalog when cache is loaded", () => {
     setCodexVariantCacheForTests(
       new Map([
-        ["gpt-5.5", { name: "GPT-5.5", efforts: ["high"] }],
+        ["gpt-6.2-sol", { name: "GPT-6.2-Sol", efforts: ["high"] }],
         ["gpt-5.4-mini", { name: "GPT-5.4 Mini", efforts: ["low"] }],
       ]),
     );
-    expect(modelIdsForAgent("codex")).toEqual(["gpt-5.4-mini", "gpt-5.5"]);
-    expect(defaultModelForAgent("codex")).toBe("gpt-5.5");
+    expect(modelIdsForAgent("codex")).toEqual(["gpt-5.4-mini", "gpt-6.2-sol"]);
+    expect(defaultModelForAgent("codex")).toBe("gpt-6.2-sol");
     clearCodexVariantCacheForTests();
   });
 
@@ -272,14 +272,15 @@ describe("model names", () => {
   });
 
   it("returns each adapter's defaultModel via PROVIDER_ADAPTERS", () => {
-    expect(defaultModelForAgent("claude")).toBe("claude-sonnet-5");
-    expect(defaultModelForAgent("codex")).toBe("gpt-5.5");
+    expect(defaultModelForAgent("claude")).toBe("claude-sonnet-5-5");
+    expect(defaultModelForAgent("codex")).toBe("gpt-6.2-sol");
     expect(defaultModelForAgent("opencode")).toBe("opencode/mimo-v2.6-flash-free");
     expect(defaultModelForAgent("amp")).toBe("smart");
     expect(defaultModelForAgent("kiro")).toBe("claude-sonnet-5");
     expect(defaultModelForAgent("mimo")).toBe("mimo/mimo-auto");
     expect(defaultModelForAgent("kimi")).toBe("kimi-code/kimi-for-coding");
     expect(defaultModelForAgent("grok")).toBe("grok-4.7");
+    expect(defaultModelForAgent("antigravity")).toBe("gemini-4-neon-high");
   });
 
   it("uses only the live MiMo catalog when cache is loaded", () => {
@@ -316,7 +317,7 @@ describe("model names", () => {
 
   it("exposes id and name on catalog entries", () => {
     const claude = modelsForAgent("claude")[0];
-    expect(claude).toEqual({ id: "claude-fable-5-1", name: "Claude Fable 5.1", group: "Current" });
+    expect(claude).toEqual({ id: "claude-fable-5-2", name: "Claude Fable 5.2", group: "Current" });
   });
 
   it("includes display names in formatAgentTarget", () => {
@@ -326,8 +327,8 @@ describe("model names", () => {
   });
 
   it("shortens antigravity to agy in formatAgentTarget", () => {
-    expect(formatAgentTarget({ agent: "antigravity", model: "gemini-3.6-flash-high" })).toBe(
-      "agy/Gemini 3.6 Flash (High) (gemini-3.6-flash-high)",
+    expect(formatAgentTarget({ agent: "antigravity", model: "gemini-4-neon-high" })).toBe(
+      "agy/Gemini 4 Neon (High) (gemini-4-neon-high)",
     );
   });
 
@@ -408,10 +409,13 @@ describe("cursor models", () => {
 });
 
 describe("antigravity models", () => {
-  it("exposes antigravity models with Gemini 3.6 Flash (High) as the default", () => {
-    expect(modelIdsForAgent("antigravity")).toContain("gemini-3.6-flash-high");
-    expect(modelIdsForAgent("antigravity")).toContain("gemini-3.6-flash");
-    expect(defaultModelForAgent("antigravity")).toBe("gemini-3.6-flash-high");
+  it("exposes antigravity models with Gemini 4 Neon (High) as the default", () => {
+    expect(modelIdsForAgent("antigravity")).toContain("gemini-4-neon-high");
+    expect(modelIdsForAgent("antigravity")).toContain("gemini-4-neon");
+    expect(modelIdsForAgent("antigravity")).toContain("gemini-4-carbon-high");
+    expect(modelIdsForAgent("antigravity")).toContain("claude-opus-5-5-high");
+    expect(modelIdsForAgent("antigravity")).toContain("claude-sonnet-5-5-high");
+    expect(defaultModelForAgent("antigravity")).toBe("gemini-4-neon-high");
   });
 
   it("supports effort remapping only for models that accept slug efforts", () => {
