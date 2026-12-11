@@ -262,6 +262,26 @@ export function isOpenCodeFreeModelId(modelId: string): boolean {
   );
 }
 
+/**
+ * Preferred OpenRouter `:free` models exposed through OpenCode when the user
+ * has an OpenRouter key configured (`auth.json`). Used to order live `:free`
+ * failover candidates behind keyless OpenCode Zen models in `modelClass: "free"`.
+ */
+export const OPENROUTER_FREE_PREFERENCE = [
+  "openrouter/nvidia/nemotron-3.5-super-vl:free",
+  "openrouter/recursive/flint-v1.1:free",
+  "openrouter/meta/muse-ember-1.1:free",
+  "openrouter/nvidia/nemotron-3.5-lightning:free",
+  "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "openrouter/google/gemma-4-31b-it:free",
+  "openrouter/google/gemma-4-26b-a4b-it:free",
+] as const;
+
+/** True when an OpenCode model id is a $0 OpenRouter `:free` endpoint. */
+export function isOpenRouterFreeModelId(modelId: string): boolean {
+  return modelId.startsWith("openrouter/") && modelId.endsWith(":free");
+}
+
 /** Default model when switching to an agent without an explicit model. */
 export function defaultModelForAgent(agent: AgentInstanceId, config?: SteamtrainConfig): string {
   const instance = resolveAgentInstance(config, agent, { includeDisabled: true });

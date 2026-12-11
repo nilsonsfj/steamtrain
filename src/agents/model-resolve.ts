@@ -21,8 +21,10 @@ import {
   offeringModelMatchesQuery,
 } from "./model-identity";
 import {
+  OPENROUTER_FREE_PREFERENCE,
   effortsForModel,
   isOpenCodeFreeModelId,
+  isOpenRouterFreeModelId,
   modelIdsForAgent,
   modelNameForAgent,
 } from "./models";
@@ -377,9 +379,23 @@ function candidatesForClass(
   }
   // For `free`, also append any newly-rotated live `opencode/*-free` models
   // discovered from `opencode models --verbose` that are not yet in our static
-  // family registry, so `modelClass: "free"` stays runnable across rotations.
+  // family registry, followed by any live `openrouter/*:free` models available
+  // when the user has OpenRouter configured in OpenCode. Keyless OpenCode Zen
+  // models always stay ahead of OpenRouter `:free` models.
   if (classId === "free") {
-    const liveFree = listOpencodeCachedAgentModels().filter((m) => isOpenCodeFreeModelId(m.id));
+    const cachedOpencode = listOpencodeCachedAgentModels();
+    const liveZenFree = cachedOpencode.filter((m) => isOpenCodeFreeModelId(m.id));
+    const openrouterPrefOrder = new Map<string, number>(
+      OPENROUTER_FREE_PREFERENCE.map((id, idx) => [id, idx]),
+    );
+    const liveOpenRouterFree = cachedOpencode
+      .filter((m) => isOpenRouterFreeModelId(m.id))
+      .sort((a, b) => {
+        const ai = openrouterPrefOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+        const bi = openrouterPrefOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+        return ai !== bi ? ai - bi : a.id.localeCompare(b.id);
+      });
+    const liveFree = [...liveZenFree, ...liveOpenRouterFree];
     if (liveFree.length > 0) {
       const instances = opts.onlyAgent
         ? (() => {
@@ -608,14 +624,15 @@ export function resolveModelBinding(
   }
 
   // Rotation guard: when OpenCode's live catalog is loaded, demote any
-  // `opencode/*-free` or `opencode-go/*-free` candidate that has rotated out
-  // of the live catalog behind candidates that are still live, so fallbacks
-  // and `modelClass: "free"` skip retired free models instead of failing with
-  // "Model not found".
+  // `opencode/*-free`, `opencode-go/*-free`, or `openrouter/*:free` candidate
+  // that has rotated out of the live catalog behind candidates that are still
+  // live, so fallbacks and `modelClass: "free"` skip retired free models
+  // instead of failing with "Model not found".
   const liveOpencode = listOpencodeCachedAgentModels();
   const isRetiredOpencodeFree = (c: ResolvedModelCandidate, liveIds: ReadonlySet<string>) =>
     c.provider === "opencode" &&
     (isOpenCodeFreeModelId(c.model) ||
+      isOpenRouterFreeModelId(c.model) ||
       (c.model.startsWith("opencode-go/") && c.model.endsWith("-free"))) &&
     !liveIds.has(c.model);
   if (liveOpencode.length > 0 && ready.length > 1) {

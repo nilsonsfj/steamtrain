@@ -1,5 +1,5 @@
 import type { AgentProviderId } from "../types/events";
-import { modelsForProvider } from "./models";
+import { isOpenCodeFreeModelId, isOpenRouterFreeModelId, modelsForProvider } from "./models";
 
 /**
  * Stable cross-agent identity for a model family (e.g. `claude-opus-4.8`).
@@ -1086,12 +1086,15 @@ function buildOfferings(seed: FamilySeed): ModelOffering[] {
 
   for (const provider of AGENT_PREFERENCE_ORDER) {
     for (const model of modelsForProvider(provider)) {
-      // Keyless OpenCode Zen free families must never auto-discover keyed
-      // `opencode-go/` offerings that happen to share the same display name.
+      // Free OpenCode families must only auto-discover $0 offerings (`opencode/*-free`,
+      // `opencode/big-pickle`, or `openrouter/*:free`) — never paid `opencode-go/*`,
+      // non-free `openrouter/*`, or other billed provider slugs that happen to share
+      // a display name.
       if (
         isKeylessOpencodeFreeSeed &&
         provider === "opencode" &&
-        model.id.startsWith("opencode-go/")
+        !isOpenCodeFreeModelId(model.id) &&
+        !isOpenRouterFreeModelId(model.id)
       ) {
         continue;
       }

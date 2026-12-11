@@ -687,4 +687,64 @@ describe("resolveWorkflowBindings", () => {
       clearModelFamilyCacheForTests();
     }
   });
+
+  it("includes live openrouter ':free' models in modelClass 'free' and never leaks paid openrouter models", () => {
+    setOpencodeVariantCacheForTests(
+      new Map([
+        ["opencode/mimo-v2.6-flash-free", { name: "MiMo V2.6 Flash Free", efforts: [] }],
+        ["opencode/big-pickle", { name: "Big Pickle", efforts: [] }],
+        ["openrouter/google/gemma-4-31b-it:free", { name: "Gemma 4 31B Free", efforts: [] }],
+        [
+          "openrouter/nvidia/nemotron-3.5-super-vl:free",
+          { name: "Nemotron 3.5 Super VL Free", efforts: [] },
+        ],
+        [
+          "openrouter/nvidia/nemotron-3.5-super-vl",
+          { name: "Nemotron 3.5 Super VL Free", efforts: [] },
+        ],
+        ["openrouter/recursive/flint-v1.1:free", { name: "Flint 1.1 Free", efforts: [] }],
+        ["openrouter/anthropic/claude-opus-4.6", { name: "Claude Opus 4.6 (Paid)", efforts: [] }],
+      ]),
+    );
+    clearModelFamilyCacheForTests();
+    try {
+      const classRes = resolveModelBinding(
+        { modelClass: "free" },
+        { config: DEFAULT_CONFIG, isReady: (agent) => agent === "opencode" },
+      );
+      expect(classRes.ok).toBe(true);
+      if (classRes.ok) {
+        const models = classRes.candidates.map((c) => c.model);
+        // Keyless OpenCode Zen primary comes first; live OpenRouter `:free` models
+        // participate in matching free families and append additional `:free` models.
+        expect(models.slice(0, 5)).toEqual([
+          "opencode/mimo-v2.6-flash-free",
+          "openrouter/nvidia/nemotron-3.5-super-vl:free",
+          "openrouter/recursive/flint-v1.1:free",
+          "opencode/big-pickle",
+          "openrouter/google/gemma-4-31b-it:free",
+        ]);
+        // Paid OpenRouter models (even with a colliding display name) must never enter `free`.
+        expect(models.includes("openrouter/anthropic/claude-opus-4.6")).toBe(false);
+        expect(models.includes("openrouter/nvidia/nemotron-3.5-super-vl")).toBe(false);
+      }
+
+      // Retired OpenRouter `:free` primary is demoted behind a live OpenRouter `:free` fallback.
+      const fallbackRes = resolveModelBinding(
+        {
+          agent: "opencode",
+          model: "openrouter/retired/model:free",
+          fallbackModels: ["openrouter/nvidia/nemotron-3.5-super-vl:free"],
+        },
+        { config: DEFAULT_CONFIG, isReady: (agent) => agent === "opencode" },
+      );
+      expect(fallbackRes.ok).toBe(true);
+      if (fallbackRes.ok) {
+        expect(fallbackRes.primary.model).toBe("openrouter/nvidia/nemotron-3.5-super-vl:free");
+      }
+    } finally {
+      clearOpencodeVariantCacheForTests();
+      clearModelFamilyCacheForTests();
+    }
+  });
 });
