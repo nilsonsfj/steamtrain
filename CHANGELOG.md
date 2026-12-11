@@ -4,6 +4,60 @@ Notable changes, newest first.
 
 ## Unreleased
 
+## 0.1.0-alpha.4 — 2026-12-11
+
+Changes since v0.1.0-alpha.3.
+
+### Added
+
+- **Antigravity (`agy` 1.5+) native `stream-json` support.** Runs now stream
+  incremental text deltas, tool calls, session IDs, duration, and token usage
+  directly from `agy --output-format stream-json`, with automatic fallback to
+  plain-text and transcript recovery on older `agy` 1.1.x builds.
+- **Updated model catalogs, pricing, and role classes.** Added Claude Fable
+  5.2, Opus 5.5, Sonnet 5.5, and Haiku 5.5; GPT-6.2 Sol/Astra and GPT-6.1
+  Sol/Terra; Gemini 4 Neon/Carbon/Hydrogen and Orchestrator; and new OpenCode
+  Zen/Go models. Updated adapter defaults (`claude-sonnet-5-5`, `gpt-6.2-sol`,
+  `gemini-4-neon-high`), Codex pricing tables, and all 7 built-in model classes.
+
+### Changed
+
+- **Cursor CLI defaults to `cursor-agent`.** Avoids colliding with Grok
+  Build's `~/.grok/bin/agent` shim; doctor falls back to `agent` only when it
+  is not Grok.
+- **Reasoning effort menus sort in ascending intensity order** (`none` →
+  `minimal` → `low` → `medium` → `high` → `xhigh` → `max` → `ultra`) instead
+  of alphabetically, and empty live catalog refreshes no longer overwrite
+  static fallbacks.
+
+### Fixed
+
+- **Top-level `permissions` in config files** (`steamtrain.json` /
+  `~/.steamtrain/config.json`) now survive `mergeConfig()` instead of being
+  silently dropped, and `binaries.grok` is preserved by `configFileSchema`.
+- **Mid-flight model failover continuity.** Post-attempt `canAsk` follow-ups
+  and structured-output repair now target the active failed-over step rather
+  than the original failed binding, `resumedSessionId` is guarded on agent
+  changes, permissions-blocked failover candidates are skipped, and
+  `effortForModelChange` receives `agentConfig` for custom instances.
+- **Model resolution precision.** Literal `[1m]` context-window suffixes are
+  preserved on pinned models, `preferAgent` no longer promotes explicit
+  `fallbackModels` ahead of the requested primary model, and live catalog
+  refreshes invalidate the lazy model-family cache.
+- **Web UI and Electron shutdown reliability.** `SIGINT`/`SIGTERM` now cancels
+  and drains active runs before exiting, `maxConcurrent` is enforced
+  synchronously with `liveRuns` enabled, `/api/runs` and `/api/workflows/:name/plan`
+  validate omitted params and coerce JSON primitives cleanly, and Electron
+  guards against concurrent project-switch races, crashed-engine dock recovery,
+  duplicate Cmd+Q during teardown, and broken-pipe stdout errors.
+- **CLI, cache, worktree, and doctor reliability.** Detached `--from
+  --retry-failed --retarget-agent --detach` runs carry the retargeted spec;
+  step cache reloads preserve `exitCode`, `permissions`, `questions`, and
+  `suppliedBy`; `runGit` ignores stdin `EPIPE` and locks failed worktree
+  cleanup; `workflow takeover` handles `SIGINT` and signal exits; `resolveBinary`
+  checks regular files (`isFile()`) and `options.env.PATH`; and `api-doctor`
+  propagates `options.env` into endpoint probes.
+
 ## 0.1.0-alpha.3 — 2026-10-02
 
 Changes since v0.1.0-alpha.2.
