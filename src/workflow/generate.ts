@@ -210,9 +210,11 @@ or disjoint, never partially overlapping.
   means anthropic), "system", "output" (JSON schema), "maxTokens", "effort",
   "apiKeyEnv", "baseUrl" (any OpenAI-compatible endpoint). The API key is read
   from the environment (ANTHROPIC_API_KEY / OPENAI_API_KEY by default). Or set
-  "api" to a built-in/configured instance — "anthropic", "openai", "openrouter",
-  or "opencode-zen" (keyless free models) — to inherit its endpoint, key env,
-  and default model. Use an
+  "api" to a built-in/configured instance — "anthropic", "openai", "openrouter"
+  (supports ":free" models and "openrouter/free" with an OPENROUTER_API_KEY),
+  or "opencode-zen" (requires OPENCODE_API_KEY for direct HTTP calls; free
+  OpenCode Zen models run keyless via the opencode agent CLI) — to inherit its
+  endpoint, key env, and default model. Use an
   llm step instead of an agent-backed consolidator/worker whenever the work is
   "turn one prompt into one completion" with no tool use: judging/classifying a
   verdict for a gate, summarizing or merging earlier text outputs, splitting a
@@ -469,7 +471,7 @@ Example:
     "coderModel": {
       "type": "model",
       "default": "opencode/mimo-v2.6-flash-free",
-      "fallbackModels": ["opencode/nemotron-3.5-lightning-free", "opencode/ling-3.0-flash-fin-free"]
+      "fallbackModels": ["opencode/flint-v1.1-free", "opencode/deepseek-v4.1-flash-free", "opencode/nemotron-3.5-lightning-free"]
     },
     "issueTiming": { "type": "enum", "choices": ["live", "end"], "default": "end" }
   }
@@ -504,9 +506,12 @@ silently render as empty text at runtime and will produce validation warnings.
 
 # Agents & models
 Prefer free models so the workflow runs without paid credentials.
-Prefer agent "opencode" with free OpenCode Zen models for tool-heavy steps:
-"opencode/mimo-v2.6-flash-free", "opencode/nemotron-3.5-lightning-free",
-"opencode/nemotron-3-ultra-free", "opencode/ling-3.0-flash-fin-free".
+Prefer agent "opencode" with free OpenCode Zen models (or "modelClass": "free",
+which resolves to the best live free model with automatic cross-model failover)
+for tool-heavy steps:
+"opencode/deepseek-v4.1-flash-free", "opencode/flint-v1.1-free",
+"opencode/mimo-v2.6-flash-free", "opencode/nemotron-3.5-super-vl-free",
+"opencode/nemotron-3.5-lightning-free", "opencode/muse-ember-1.1-free".
 Do NOT default to the first-class "mimo" agent ("mimo/mimo-auto") — only use
 it when the user explicitly asks.
 Model-only bindings are allowed (omit agent) when "model" is a concrete id or

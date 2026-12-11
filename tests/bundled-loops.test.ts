@@ -90,7 +90,7 @@ async function runMainlineStream(repo: string, worktrees: string): Promise<Workf
       input: "WRITE feature.txt\nthe feature\n",
       inputs: {
         coderModel: "mimo/mimo-auto",
-        reviewerModel: "opencode/nemotron-3-ultra-free",
+        reviewerModel: "opencode/deepseek-v4.1-flash-free",
         reviewerEffort: "",
         testCmd: "true",
         issueTiming: "end",

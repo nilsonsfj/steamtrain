@@ -22,11 +22,13 @@ with their endpoint and key env, so you can reference them by id straight away:
 - **`openai`** — the OpenAI chat-completions wire format, key from `OPENAI_API_KEY`
 - **`openrouter`** — [OpenRouter](https://openrouter.ai) (`https://openrouter.ai/api/v1`),
   key from `OPENROUTER_API_KEY`; models use the `provider/model` id format
-  (e.g. `openai/gpt-5.2`, `anthropic/claude-sonnet-4.6`)
-- **`opencode-zen`** — [OpenCode Zen](https://opencode.ai/docs/zen/)
-  (`https://opencode.ai/zen/v1`), key from `OPENCODE_API_KEY`. **Keyless**: its
-  free models run with no key at all (e.g. `opencode/big-pickle`); set the key
-  to use paid models and get higher rate limits.
+  (e.g. `openrouter/free` auto-router, `nvidia/nemotron-3.5-super-vl:free`,
+  `meta/muse-ember-1.1:free`, `recursive/flint-v1.1:free`, `openai/gpt-5.2`)
+- **`opencode-zen`** — [OpenCode Zen / Console](https://opencode.ai/console/models)
+  (`https://opencode.ai/zen/v1`), key from `OPENCODE_API_KEY`. Direct HTTP calls
+  require an OpenCode key (bare model ids like `big-pickle` or
+  `deepseek-v4.1-flash-free`); OpenCode's keyless free models run through the
+  `opencode` **agent** CLI instead.
 
 An `apis` entry with one of those ids customizes the built-in (every bare llm
 step of that provider then inherits it); any other id defines a new instance:
@@ -60,9 +62,9 @@ Fields (all optional except `id` and `provider`):
 - **`apiKeyEnv`** — env var holding the key. The key itself is **never stored
   in config** — only the variable name.
 - **`keyless`** — when true, the endpoint serves models without a key: no auth
-  header is sent and a missing key is not a readiness failure (set by the
-  `opencode-zen` built-in; also useful for a local Ollama/vLLM server). A key is
-  still used if the `apiKeyEnv` variable is set.
+  header is sent and a missing key is not a readiness failure (useful for a
+  local Ollama, LM Studio, or vLLM server). A key is still used if the
+  `apiKeyEnv` variable is set.
 - **`defaultModel`** — used when a step referencing this instance omits `model`.
 - **`pricing`** — per-MTok USD rates applied to steps on this instance that
   don't declare their own, so budgets and cost analytics see exact spend.

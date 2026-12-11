@@ -63,8 +63,8 @@ describe("api instance resolution", () => {
       provider: "openai",
       apiKeyEnv: "OPENCODE_API_KEY",
       baseUrl: "https://opencode.ai/zen/v1",
-      keyless: true,
     });
+    expect(zen?.keyless).toBeUndefined();
   });
 
   it("enabling a gateway built-in keeps its endpoint and key env (no revert to openai defaults)", () => {
@@ -222,13 +222,35 @@ describe("llm step api resolution", () => {
     if (resolved.ok) expect(resolved.pricing).toEqual({ inputPerMTok: 1 });
   });
 
-  it("resolves the keyless opencode-zen gateway with its endpoint and no required key", () => {
-    const resolved = resolveLlmStepApi({ api: "opencode-zen", model: "opencode/big-pickle" });
+  it("resolves the opencode-zen gateway with its endpoint and OPENCODE_API_KEY", () => {
+    const resolved = resolveLlmStepApi({ api: "opencode-zen", model: "big-pickle" });
     expect(resolved).toMatchObject({
       ok: true,
       provider: "openai",
-      model: "opencode/big-pickle",
+      model: "big-pickle",
+      apiKeyEnv: "OPENCODE_API_KEY",
       baseUrl: "https://opencode.ai/zen/v1",
+    });
+  });
+
+  it("resolves a configured keyless local endpoint (e.g. ollama) with no required key", () => {
+    const ollamaConfig: SteamtrainConfig = {
+      apis: [
+        {
+          id: "ollama",
+          provider: "openai",
+          baseUrl: "http://localhost:11434/v1",
+          defaultModel: "qwen3-coder",
+          keyless: true,
+        },
+      ],
+    };
+    const resolved = resolveLlmStepApi({ api: "ollama" }, ollamaConfig);
+    expect(resolved).toMatchObject({
+      ok: true,
+      provider: "openai",
+      model: "qwen3-coder",
+      baseUrl: "http://localhost:11434/v1",
       keyless: true,
     });
   });
@@ -294,9 +316,19 @@ describe("workflow llm api preflight", () => {
     expect(workflowLlmApiIssues(spec, customConfig, { GROQ_API_KEY: "k" })).toHaveLength(1);
   });
 
-  it("does not flag a keyless gateway (opencode-zen) for a missing key", () => {
-    const spec = llmSpec({ api: "opencode-zen", model: "opencode/big-pickle" });
-    expect(workflowLlmApiIssues(spec, undefined, {})).toHaveLength(0);
+  it("does not flag a configured keyless instance for a missing key, but flags opencode-zen", () => {
+    const ollamaConfig: SteamtrainConfig = {
+      apis: [
+        { id: "ollama", provider: "openai", baseUrl: "http://localhost:11434/v1", keyless: true },
+      ],
+    };
+    const localSpec = llmSpec({ api: "ollama", model: "qwen3-coder" });
+    expect(workflowLlmApiIssues(localSpec, ollamaConfig, {})).toHaveLength(0);
+
+    const zenSpec = llmSpec({ api: "opencode-zen", model: "big-pickle" });
+    expect(workflowLlmApiIssues(zenSpec, undefined, {})).toEqual([
+      expect.stringContaining("OPENCODE_API_KEY"),
+    ]);
   });
 
   it("gates workflow dispatch on llm api readiness", () => {

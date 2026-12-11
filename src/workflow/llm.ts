@@ -45,7 +45,7 @@ export interface LlmCallRequest {
   effort?: string;
   /** Endpoint override for proxies / OpenAI-compatible providers. */
   baseUrl?: string;
-  /** API key; an empty string means keyless (no auth header sent), for gateways like opencode-zen. */
+  /** API key; an empty string means keyless (no auth header sent), for local servers like Ollama/vLLM. */
   apiKey: string;
   /**
    * Ask the endpoint for JSON-only output where the API supports it (OpenAI

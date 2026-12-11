@@ -34,7 +34,7 @@ export type LlmStepApiResolution =
       baseUrl?: string;
       /** Effective per-MTok rates: the step's own, else the instance's. */
       pricing?: LlmPricing;
-      /** Instance serves free models without a key (e.g. opencode-zen). */
+      /** Instance serves models without a key (e.g. local Ollama / vLLM). */
       keyless?: boolean;
     }
   | { ok: false; error: string };

@@ -257,17 +257,26 @@ describe("model names", () => {
     clearOpencodeVariantCacheForTests();
   });
 
-  it("ignores a configured defaultModel that is not in the live catalog", () => {
+  it("falls back to any newly-rotated live opencode/*-free model before paid models", () => {
     setOpencodeVariantCacheForTests(
       new Map([
-        ["opencode/ling-3.0-flash-fin-free", { name: "Ling 3.0 Flash Fin Free", efforts: [] }],
+        ["opencode/claude-opus-5-5", { name: "Claude Opus 5.5", efforts: ["high"] }],
+        ["opencode/future-model-2027-free", { name: "Future Model Free", efforts: [] }],
       ]),
+    );
+    expect(defaultModelForAgent("opencode")).toBe("opencode/future-model-2027-free");
+    clearOpencodeVariantCacheForTests();
+  });
+
+  it("ignores a configured defaultModel that is not in the live catalog", () => {
+    setOpencodeVariantCacheForTests(
+      new Map([["opencode/flint-v1.1-free", { name: "Flint 1.1 Free", efforts: [] }]]),
     );
     expect(
       defaultModelForAgent("opencode", {
         agents: [{ id: "opencode", provider: "opencode", defaultModel: "opencode/ghost-model" }],
       }),
-    ).toBe("opencode/ling-3.0-flash-fin-free");
+    ).toBe("opencode/flint-v1.1-free");
     clearOpencodeVariantCacheForTests();
   });
 

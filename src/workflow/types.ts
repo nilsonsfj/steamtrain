@@ -102,7 +102,7 @@ export interface AgentRunFields {
   model?: string;
   /**
    * Role-based model class (`thinker` | `ultrathinker` | `implementer` |
-   * `reviewer` | `deep-reviewer` | `simple` | `balanced`).
+   * `reviewer` | `deep-reviewer` | `simple` | `balanced` | `free`).
    * Resolved to a concrete family then to a ready agent+model at run time.
    */
   modelClass?:
@@ -112,7 +112,8 @@ export interface AgentRunFields {
     | "reviewer"
     | "deep-reviewer"
     | "simple"
-    | "balanced";
+    | "balanced"
+    | "free";
   /**
    * Ordered failover model queries tried when the primary binding's agent
    * becomes unavailable (or when a transient provider failure triggers
@@ -319,7 +320,8 @@ export interface DistributorStep extends WorkflowStepBase {
     | "reviewer"
     | "deep-reviewer"
     | "simple"
-    | "balanced";
+    | "balanced"
+    | "free";
   fallbackModels?: string[];
   prompt?: string;
   cwd?: string;
@@ -356,7 +358,8 @@ export interface ConsolidatorStep extends WorkflowStepBase {
     | "reviewer"
     | "deep-reviewer"
     | "simple"
-    | "balanced";
+    | "balanced"
+    | "free";
   fallbackModels?: string[];
   prompt?: string;
   cwd?: string;
@@ -445,7 +448,8 @@ export interface MergeStep extends WorkflowStepBase {
     | "reviewer"
     | "deep-reviewer"
     | "simple"
-    | "balanced";
+    | "balanced"
+    | "free";
   fallbackModels?: string[];
   effort?: string;
   /** Extra guidance appended to the built-in conflict-resolution prompt. */
@@ -1388,6 +1392,7 @@ const modelClassSchema = z.enum([
   "deep-reviewer",
   "simple",
   "balanced",
+  "free",
 ]);
 
 /**

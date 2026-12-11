@@ -331,7 +331,8 @@ export function resolvePostmortemApi(
 export const BUILTIN_FALLBACK_MODELS: Record<string, string> = {
   anthropic: "claude-sonnet-4-6",
   openai: "gpt-5.5",
-  "opencode-zen": "opencode/big-pickle",
+  openrouter: "openrouter/free",
+  "opencode-zen": "big-pickle",
 };
 
 export type SpecFixValidation = { ok: true } | { ok: false; error: string };

@@ -77,7 +77,7 @@ need the planning/merge machinery around it.
 ```
 steamtrain workflow run mainline --input "your task" \
   --param coderModel=opencode/mimo-v2.6-flash-free \
-  --param reviewerModel=opencode/nemotron-3-ultra-free
+  --param reviewerModel=opencode/nemotron-3.5-super-vl-free
 ```
 
 Every input has a default (see [Model tiers](#model-tiers) below), so it also
@@ -124,9 +124,9 @@ steamtrain workflow run mainline --input "your task" \
 
 # budget (the keyless default tier)
 steamtrain workflow run mainline --input "your task" \
-  --param plannerModel=opencode/glm-5 \
+  --param plannerModel=opencode/deepseek-v4.1-flash-free \
   --param coderModel=opencode/mimo-v2.6-flash-free \
-  --param reviewerModel=opencode/nemotron-3-ultra-free
+  --param reviewerModel=opencode/nemotron-3.5-super-vl-free
 ```
 
 `reviewerEffort`/`plannerEffort` default to `""`, which templated `effort`

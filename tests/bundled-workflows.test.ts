@@ -194,4 +194,19 @@ describe("bundled workflows", () => {
       }
     }
   });
+
+  it("give every hardcoded agent step catalog fallbackModels too", () => {
+    for (const [name, spec] of Object.entries(BUNDLED_WORKFLOWS)) {
+      for (const phase of spec.phases) {
+        for (const step of phase.steps as WorkflowStep[]) {
+          if (!("model" in step) || !step.model || step.model.startsWith("{{")) continue;
+          const fallbacks = "fallbackModels" in step ? step.fallbackModels : undefined;
+          expect(fallbacks?.length, `${name}/${step.id} fallbackModels`).toBeGreaterThan(0);
+          for (const fb of fallbacks ?? []) {
+            expect(KNOWN_FREE_MODELS.has(fb), `${name}/${step.id} fallback ${fb}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
 });

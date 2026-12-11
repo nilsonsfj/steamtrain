@@ -14,6 +14,7 @@ export type ModelClassId =
   | "implementer"
   | "simple"
   | "balanced"
+  | "free"
   | "ultrathinker"
   | "reviewer"
   | "deep-reviewer";
@@ -23,6 +24,7 @@ export const MODEL_CLASS_IDS: readonly ModelClassId[] = [
   "implementer",
   "simple",
   "balanced",
+  "free",
   "ultrathinker",
   "reviewer",
   "deep-reviewer",
@@ -916,10 +918,30 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
     classes: ["thinker", "implementer"],
   },
 
-  // ── OpenCode free / specialty ────────────────────────────────────────
+  // ── OpenCode free / specialty (active Dec 2026) ──────────────────────
+  {
+    id: "deepseek-v4.1-flash-free",
+    name: "DeepSeek V4.1 Flash Free",
+    aliases: [
+      "deepseek free",
+      "deepseek flash free",
+      "deepseek v4.1 flash free",
+      "deepseek-v4.1-flash-free",
+      "opencode/deepseek-v4.1-flash-free",
+    ],
+    reference: { provider: "opencode", modelId: "opencode/deepseek-v4.1-flash-free" },
+    classes: ["free", "reviewer", "implementer", "balanced", "simple"],
+  },
+  {
+    id: "flint-v1.1-free",
+    name: "Flint 1.1 Free",
+    aliases: ["flint free", "flint 1.1 free", "flint-v1.1-free", "opencode/flint-v1.1-free"],
+    reference: { provider: "opencode", modelId: "opencode/flint-v1.1-free" },
+    classes: ["free", "implementer", "balanced", "simple"],
+  },
   {
     id: "mimo-v2.6-flash-free",
-    name: "MiMo V2.6 Flash Free",
+    name: "MiMo-V2.6-Flash Free",
     // The retired mimo-v2.5-free ids resolve here so configs that still name
     // them keep running on its successor.
     aliases: [
@@ -930,27 +952,76 @@ const FAMILY_SEEDS: readonly FamilySeed[] = [
       "opencode/mimo-v2.5-free",
     ],
     reference: { provider: "opencode", modelId: "opencode/mimo-v2.6-flash-free" },
-    classes: ["simple", "balanced"],
+    classes: ["free", "implementer", "balanced", "simple"],
   },
-  // The retired opencode/deepseek-v4-flash-free is deliberately NOT aliased:
-  // its only successors are the paid deepseek-v4-flash models, and routing a
-  // free pin to them (or to another vendor's free model) would silently change
-  // what runs and what it costs. A config still naming it fails at the CLI.
-  // The same goes for the retired north-mini-code-free and laguna-s-2.1-free,
-  // which never had a family here and have no free successor.
+  {
+    id: "nemotron-3.5-super-vl-free",
+    name: "Nemotron 3.5 Super VL Free",
+    // Retired opencode/nemotron-3-ultra-free resolves here so existing workflows
+    // keep running on NVIDIA's current 1M-context free Zen successor.
+    aliases: [
+      "nemotron free",
+      "nemotron super free",
+      "nemotron 3.5 super vl free",
+      "nemotron-3.5-super-vl-free",
+      "opencode/nemotron-3.5-super-vl-free",
+      "nemotron-3-ultra-free",
+      "opencode/nemotron-3-ultra-free",
+    ],
+    reference: { provider: "opencode", modelId: "opencode/nemotron-3.5-super-vl-free" },
+    classes: ["free", "reviewer", "balanced", "simple"],
+  },
   {
     id: "nemotron-3.5-lightning-free",
     name: "Nemotron 3.5 Lightning Free",
-    aliases: ["nemotron lightning", "nemotron-3.5-lightning-free"],
+    aliases: [
+      "nemotron lightning",
+      "nemotron lightning free",
+      "nemotron-3.5-lightning-free",
+      "opencode/nemotron-3.5-lightning-free",
+    ],
     reference: { provider: "opencode", modelId: "opencode/nemotron-3.5-lightning-free" },
-    classes: ["simple"],
+    classes: ["free", "simple"],
   },
   {
-    id: "nemotron-3-ultra-free",
-    name: "Nemotron 3 Ultra Free",
-    aliases: ["nemotron free", "nemotron-3-ultra-free"],
-    reference: { provider: "opencode", modelId: "opencode/nemotron-3-ultra-free" },
-    classes: ["simple"],
+    id: "muse-ember-1.1-free",
+    name: "Muse Ember 1.1 Free",
+    aliases: [
+      "muse ember free",
+      "muse ember 1.1 free",
+      "muse-ember-1.1-free",
+      "opencode/muse-ember-1.1-free",
+    ],
+    reference: { provider: "opencode", modelId: "opencode/muse-ember-1.1-free" },
+    classes: ["free", "reviewer", "balanced", "simple"],
+  },
+  {
+    id: "hy4-flash-free",
+    name: "Hy4 flash Free",
+    aliases: ["hy4 free", "hy4 flash free", "hy4-flash-free", "opencode/hy4-flash-free"],
+    reference: { provider: "opencode", modelId: "opencode/hy4-flash-free" },
+    classes: ["free", "simple", "balanced"],
+  },
+  {
+    id: "subq-savant-1.4-free",
+    name: "SubQ Savant 1.4 Free",
+    aliases: ["subq savant free", "subq-savant-1.4-free", "opencode/subq-savant-1.4-free"],
+    reference: { provider: "opencode", modelId: "opencode/subq-savant-1.4-free" },
+    classes: ["free", "simple", "balanced"],
+  },
+  {
+    id: "big-pickle",
+    name: "Big Pickle",
+    aliases: ["big pickle", "big-pickle", "opencode/big-pickle"],
+    reference: { provider: "opencode", modelId: "opencode/big-pickle" },
+    classes: ["free", "simple", "balanced"],
+  },
+  {
+    id: "iceman-free",
+    name: "Iceman Free",
+    aliases: ["iceman free", "iceman-free", "opencode/iceman-free"],
+    reference: { provider: "opencode", modelId: "opencode/iceman-free" },
+    classes: ["free", "simple"],
   },
 ];
 
@@ -1008,8 +1079,22 @@ function buildOfferings(seed: FamilySeed): ModelOffering[] {
     compactModelQuery(seed.reference.modelId),
   ]);
 
+  const isKeylessOpencodeFreeSeed =
+    seed.classes.includes("free") &&
+    seed.reference.provider === "opencode" &&
+    seed.reference.modelId.startsWith("opencode/");
+
   for (const provider of AGENT_PREFERENCE_ORDER) {
     for (const model of modelsForProvider(provider)) {
+      // Keyless OpenCode Zen free families must never auto-discover keyed
+      // `opencode-go/` offerings that happen to share the same display name.
+      if (
+        isKeylessOpencodeFreeSeed &&
+        provider === "opencode" &&
+        model.id.startsWith("opencode-go/")
+      ) {
+        continue;
+      }
       const n = normalizeModelQuery(model.id);
       const c = compactModelQuery(model.id);
       const nameN = normalizeModelQuery(model.name);

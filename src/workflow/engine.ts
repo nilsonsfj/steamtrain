@@ -2398,6 +2398,8 @@ async function runAgentAttempt(
     sawToolUse,
     classicRetryable,
     processTimedOut,
+    readOnly:
+      permissions.perms?.profile === "read-only" || permissions.plan?.profile === "read-only",
   });
 
   const attemptResult: StepResult = {
@@ -4018,7 +4020,7 @@ async function executeLlmStep(
     api: resolved.api.id,
     provider: resolved.provider,
     model: resolved.model,
-    // Keyless instances (e.g. opencode-zen free models) send no auth header.
+    // Keyless instances (e.g. local Ollama / vLLM servers) send no auth header.
     apiKey: apiKey ?? "",
     baseUrl: resolved.baseUrl,
     pricing: resolved.pricing,

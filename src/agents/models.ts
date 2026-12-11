@@ -239,17 +239,28 @@ const PROVIDER_ADAPTERS: Record<AgentProviderId, () => AgentAdapter> = {
 
 /**
  * Free OpenCode Zen models preferred when the live catalog does not include
- * the adapter's declared default.
+ * the adapter's declared default. Ordered by live reliability and speed.
  */
 const OPENCODE_FREE_DEFAULT_PREFERENCE = [
   "opencode/mimo-v2.6-flash-free",
-  "opencode/fledge-alpha-free",
-  "opencode/longcat-2.5-preview-free",
-  "opencode/space-bunny-free",
+  "opencode/deepseek-v4.1-flash-free",
+  "opencode/flint-v1.1-free",
+  "opencode/nemotron-3.5-super-vl-free",
   "opencode/nemotron-3.5-lightning-free",
-  "opencode/nemotron-3-ultra-free",
-  "opencode/ling-3.0-flash-fin-free",
+  "opencode/muse-ember-1.1-free",
+  "opencode/hy4-flash-free",
+  "opencode/subq-savant-1.4-free",
+  "opencode/big-pickle",
+  "opencode/iceman-free",
 ] as const;
+
+/** True when an OpenCode model id is one of OpenCode Zen's keyless free models. */
+export function isOpenCodeFreeModelId(modelId: string): boolean {
+  return (
+    (modelId.startsWith("opencode/") && modelId.endsWith("-free")) ||
+    modelId === "opencode/big-pickle"
+  );
+}
 
 /** Default model when switching to an agent without an explicit model. */
 export function defaultModelForAgent(agent: AgentInstanceId, config?: SteamtrainConfig): string {
@@ -268,6 +279,11 @@ export function defaultModelForAgent(agent: AgentInstanceId, config?: Steamtrain
     for (const id of OPENCODE_FREE_DEFAULT_PREFERENCE) {
       if (available.includes(id)) return id;
     }
+    // Rotation guard: if OpenCode rotated out every named free slug above,
+    // still prefer any live `opencode/*-free` model before falling back to
+    // paid models in `available[0]`.
+    const anyLiveFree = available.find(isOpenCodeFreeModelId);
+    if (anyLiveFree) return anyLiveFree;
   }
   return available[0] ?? preferred ?? configured ?? agent;
 }

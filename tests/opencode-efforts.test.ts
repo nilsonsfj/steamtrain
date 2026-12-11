@@ -45,6 +45,33 @@ describe("fallbackOpencodeEfforts", () => {
   it("returns standard reasoning levels for qwen on non-openai/anthropic/google providers", () => {
     expect(fallbackOpencodeEfforts("opencode/qwen-72b")).toEqual(["low", "medium", "high"]);
   });
+
+  it("returns live-aligned variants for Dec 2026 OpenCode Zen free models", () => {
+    expect(fallbackOpencodeEfforts("opencode/deepseek-v4.1-flash-free")).toEqual([
+      "low",
+      "high",
+      "max",
+    ]);
+    expect(fallbackOpencodeEfforts("opencode/nemotron-3.5-super-vl-free")).toEqual([
+      "none",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+    ]);
+    expect(fallbackOpencodeEfforts("opencode/muse-ember-1.1-free")).toEqual([
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+    ]);
+    expect(fallbackOpencodeEfforts("opencode/hy4-flash-free")).toEqual(["none", "high"]);
+    expect(fallbackOpencodeEfforts("opencode/flint-v1.1-free")).toEqual([]);
+    expect(fallbackOpencodeEfforts("opencode/mimo-v2.6-flash-free")).toEqual([]);
+  });
 });
 
 describe("effortsForModel opencode cache", () => {

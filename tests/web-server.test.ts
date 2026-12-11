@@ -1647,9 +1647,8 @@ describe("web server", () => {
         "groq",
       ]);
 
-      // The save re-ran the API doctor. With no keys in env the keyed
-      // instances are key_missing; the keyless opencode-zen gateway is ready
-      // without a network probe.
+      // The save re-ran the API doctor. With no keys in env all keyed built-in
+      // and custom instances report key_missing without touching the network.
       expect(probed?.map((r) => r.api)).toEqual([
         "anthropic",
         "openai",
@@ -1658,8 +1657,7 @@ describe("web server", () => {
         "groq",
       ]);
       const probedById = new Map((probed ?? []).map((r) => [r.api, r.status]));
-      expect(probedById.get("opencode-zen")).toBe("ok");
-      for (const id of ["anthropic", "openai", "openrouter", "groq"]) {
+      for (const id of ["anthropic", "openai", "openrouter", "opencode-zen", "groq"]) {
         expect(probedById.get(id)).toBe("key_missing");
       }
 

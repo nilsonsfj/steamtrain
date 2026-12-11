@@ -99,20 +99,30 @@ describe("api doctor", () => {
     expect(errored.message).toContain("500");
   });
 
-  it("reports a keyless gateway ready without a key and without a network probe", async () => {
+  it("reports a keyless instance ready without a key and without a network probe", async () => {
     const { fetchFn, calls } = fakeFetch(() => ({ status: 200 }));
-    const zen = resolveApiInstance(undefined, "opencode-zen");
-    if (!zen) throw new Error("opencode-zen built-in missing");
-    const result = await checkApi(zen, { fetchFn, env: {} });
+    const config: SteamtrainConfig = {
+      apis: [
+        { id: "ollama", provider: "openai", baseUrl: "http://localhost:11434/v1", keyless: true },
+      ],
+    };
+    const ollama = resolveApiInstance(config, "ollama");
+    if (!ollama) throw new Error("ollama instance missing");
+    const result = await checkApi(ollama, { fetchFn, env: {} });
     expect(result.status).toBe("ok");
     expect(result.message).toBe("ready (keyless)");
     expect(calls).toHaveLength(0);
   });
 
-  it("probes a keyless gateway with the auth header once a key is set", async () => {
+  it("requires OPENCODE_API_KEY for direct HTTP opencode-zen calls and probes once set", async () => {
     const { fetchFn, calls } = fakeFetch(() => ({ status: 200 }));
     const zen = resolveApiInstance(undefined, "opencode-zen");
     if (!zen) throw new Error("opencode-zen built-in missing");
+    const missing = await checkApi(zen, { fetchFn, env: {} });
+    expect(missing.status).toBe("key_missing");
+    expect(missing.keyEnv).toBe("OPENCODE_API_KEY");
+    expect(calls).toHaveLength(0);
+
     const result = await checkApi(zen, { fetchFn, env: { OPENCODE_API_KEY: "zen-key" } });
     expect(result.status).toBe("ok");
     expect(calls[0]?.url).toBe("https://opencode.ai/zen/v1/models");
@@ -131,11 +141,10 @@ describe("api doctor", () => {
     const results = await runApiDoctor(config, { fetchFn, env: ENV });
     expect(results.map((r) => r.api)).toEqual(["anthropic", "openrouter", "opencode-zen", "groq"]);
     const byId = new Map(results.map((r) => [r.api, r]));
-    // Keyed and keyless instances are ready; the gateway without a key is flagged.
+    // Keyed instances are ready; built-in gateways without keys are flagged.
     expect(byId.get("anthropic")?.status).toBe("ok");
     expect(byId.get("groq")?.status).toBe("ok");
-    expect(byId.get("opencode-zen")?.status).toBe("ok");
-    expect(byId.get("opencode-zen")?.message).toBe("ready (keyless)");
+    expect(byId.get("opencode-zen")?.status).toBe("key_missing");
     expect(byId.get("openrouter")?.status).toBe("key_missing");
   });
 });

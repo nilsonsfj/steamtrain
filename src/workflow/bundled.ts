@@ -18,12 +18,14 @@ import type { WorkflowSpec } from "./types";
  *     prompt: "Audit {{input}} in this repo" }
  */
 
-/** OpenCode Zen free models used by bundled workflows. */
+/** OpenCode Zen free models used by bundled workflows (verified live Dec 2026). */
 const FREE = {
-  nemotronUltra: "opencode/nemotron-3-ultra-free",
+  deepseekFlash: "opencode/deepseek-v4.1-flash-free",
+  flintCoding: "opencode/flint-v1.1-free",
   mimoZen: "opencode/mimo-v2.6-flash-free",
+  nemotronSuper: "opencode/nemotron-3.5-super-vl-free",
   nemotronLightning: "opencode/nemotron-3.5-lightning-free",
-  lingFlash: "opencode/ling-3.0-flash-fin-free",
+  museEmber: "opencode/muse-ember-1.1-free",
 } as const;
 
 /**
@@ -82,7 +84,8 @@ const bugHunt: WorkflowSpec = {
           id: "scan-logic",
           kind: "worker",
           agent: "opencode",
-          model: FREE.mimoZen,
+          model: FREE.flintCoding,
+          fallbackModels: [FREE.mimoZen, FREE.deepseekFlash],
           prompt:
             "Hunt for logic and edge-case bugs in the scope below: off-by-one errors, incorrect conditionals, unhandled cases, race conditions. For each finding give file:line, why it's a bug, and a fix. Scope: {{input}}",
         },
@@ -91,6 +94,7 @@ const bugHunt: WorkflowSpec = {
           kind: "worker",
           agent: "opencode",
           model: FREE.nemotronLightning,
+          fallbackModels: [FREE.nemotronSuper, FREE.mimoZen],
           prompt:
             "Hunt for error-handling and resource bugs in the scope below: swallowed errors, missing awaits, leaked handles/processes, unchecked failures. For each finding give file:line, the risk, and a fix. Scope: {{input}}",
         },
@@ -98,7 +102,8 @@ const bugHunt: WorkflowSpec = {
           id: "scan-security",
           kind: "worker",
           agent: "opencode",
-          model: FREE.lingFlash,
+          model: FREE.mimoZen,
+          fallbackModels: [FREE.deepseekFlash, FREE.flintCoding],
           prompt:
             "Hunt for security issues in the scope below: missing input validation, injection, unsafe shell/exec, missing authz checks. For each finding give file:line, the risk, and a fix. Scope: {{input}}",
         },
@@ -112,7 +117,8 @@ const bugHunt: WorkflowSpec = {
           id: "cross-check",
           kind: "consolidator",
           agent: "opencode",
-          model: FREE.nemotronUltra,
+          model: FREE.nemotronSuper,
+          fallbackModels: [FREE.museEmber, FREE.deepseekFlash],
           dependsOn: ["scan-logic", "scan-errors", "scan-security"],
           prompt:
             "Review these three independent bug reports for the same scope. Merge duplicates, discard false positives and anything you can't substantiate, and keep only findings you're confident are real. Scope: {{input}}\n\n--- LOGIC ---\n{{steps.scan-logic.output}}\n\n--- ERROR HANDLING ---\n{{steps.scan-errors.output}}\n\n--- SECURITY ---\n{{steps.scan-security.output}}",
@@ -142,6 +148,7 @@ const bugHunt: WorkflowSpec = {
           kind: "consolidator",
           agent: "opencode",
           model: FREE.mimoZen,
+          fallbackModels: [FREE.nemotronLightning, FREE.flintCoding],
           dependsOn: ["cross-check", "findings-ready"],
           prompt:
             "Turn the verified findings below into a prioritized report (highest-severity first). For each: a one-line summary, file:line, severity, and the recommended fix. Output only the report.\n\n{{steps.cross-check.output}}",
@@ -283,14 +290,14 @@ const codeReview: WorkflowSpec = {
     reviewerModel: {
       type: "model",
       description: "Agent model that performs the primary review.",
-      default: FREE.nemotronUltra,
-      fallbackModels: [FREE.mimoZen, FREE.nemotronLightning],
+      default: FREE.nemotronSuper,
+      fallbackModels: [FREE.mimoZen, FREE.flintCoding, FREE.deepseekFlash],
     },
     crossCheckModel: {
       type: "model",
       description: "Agent model that cross-checks flagged issues for false positives.",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.museEmber, FREE.nemotronLightning],
     },
   },
   outputs: {
@@ -396,6 +403,7 @@ const codeReview: WorkflowSpec = {
           kind: "consolidator",
           agent: "opencode",
           model: FREE.nemotronLightning,
+          fallbackModels: [FREE.mimoZen, FREE.flintCoding],
           dependsOn: ["review", "cross-check"],
           prompt:
             "Write the final code review report for: {{input}}\n\n" +
@@ -448,13 +456,13 @@ const mainlineStream: WorkflowSpec = {
       type: "model",
       description: "Agent model that implements the charter and applies review fixes.",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.deepseekFlash, FREE.nemotronLightning],
     },
     reviewerModel: {
       type: "model",
       description: "Agent model that reviews the diff each loop iteration.",
-      default: FREE.nemotronUltra,
-      fallbackModels: [FREE.mimoZen, FREE.nemotronLightning],
+      default: FREE.nemotronSuper,
+      fallbackModels: [FREE.flintCoding, FREE.deepseekFlash, FREE.mimoZen],
     },
     reviewerEffort: {
       description: "Reasoning effort/variant for the reviewer model. Empty omits the flag.",
@@ -694,7 +702,7 @@ const mainline: WorkflowSpec = {
       type: "model",
       description: "Agent model that splits the prompt into independent streams.",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.nemotronSuper, FREE.flintCoding, FREE.deepseekFlash],
     },
     plannerEffort: {
       description: "Reasoning effort/variant for the planner model. Empty omits the flag.",
@@ -704,13 +712,13 @@ const mainline: WorkflowSpec = {
       type: "model",
       description: "Agent model that implements each stream and the final fixes.",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.deepseekFlash, FREE.nemotronLightning],
     },
     reviewerModel: {
       type: "model",
       description: "Agent model that reviews each stream and the final merge.",
-      default: FREE.nemotronUltra,
-      fallbackModels: [FREE.mimoZen, FREE.nemotronLightning],
+      default: FREE.nemotronSuper,
+      fallbackModels: [FREE.deepseekFlash, FREE.flintCoding, FREE.mimoZen],
     },
     reviewerEffort: {
       description: "Reasoning effort/variant for the reviewer model. Empty omits the flag.",
@@ -720,7 +728,7 @@ const mainline: WorkflowSpec = {
       type: "model",
       description: "Agent model that resolves merge conflicts between streams, if any arise.",
       default: FREE.nemotronLightning,
-      fallbackModels: [FREE.mimoZen, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.mimoZen],
     },
     maxStreams: {
       type: "number",
@@ -1078,7 +1086,7 @@ const babysitPr: WorkflowSpec = {
       type: "model",
       description: "Agent model that prepares the PR (does not merge).",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.deepseekFlash, FREE.nemotronLightning],
     },
     checksTimeoutSec: {
       type: "number",
@@ -1278,7 +1286,7 @@ const babysitAllPrs: WorkflowSpec = {
       type: "model",
       description: "Agent model that prepares each PR (does not list or merge).",
       default: FREE.mimoZen,
-      fallbackModels: [FREE.nemotronLightning, FREE.lingFlash],
+      fallbackModels: [FREE.flintCoding, FREE.deepseekFlash, FREE.nemotronLightning],
     },
     checksTimeoutSec: {
       type: "number",

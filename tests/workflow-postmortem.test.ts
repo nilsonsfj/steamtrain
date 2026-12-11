@@ -207,11 +207,46 @@ describe("resolvePostmortemApi", () => {
     expect(resolved.model).toBeTruthy();
   });
 
-  it("falls back to a keyless instance when no key is configured", () => {
-    const resolved = resolvePostmortemApi(undefined, {});
+  it("auto-selects openrouter with openrouter/free when OPENROUTER_API_KEY is set", () => {
+    const resolved = resolvePostmortemApi(undefined, { OPENROUTER_API_KEY: "or-test" });
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
+    expect(resolved.api.id).toBe("openrouter");
+    expect(resolved.model).toBe("openrouter/free");
+  });
+
+  it("auto-selects opencode-zen with bare big-pickle when OPENCODE_API_KEY is set", () => {
+    const resolved = resolvePostmortemApi(undefined, { OPENCODE_API_KEY: "zen-test" });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.api.id).toBe("opencode-zen");
+    expect(resolved.model).toBe("big-pickle");
+  });
+
+  it("falls back to a configured keyless instance when no key is configured", () => {
+    const resolved = resolvePostmortemApi(
+      {
+        apis: [
+          {
+            id: "ollama",
+            provider: "openai",
+            baseUrl: "http://localhost:11434/v1",
+            defaultModel: "qwen3-coder",
+            keyless: true,
+          },
+        ],
+      },
+      {},
+    );
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.api.id).toBe("ollama");
     expect(resolved.api.keyless).toBe(true);
+  });
+
+  it("errors clearly when no API keys or keyless instances are configured", () => {
+    const resolved = resolvePostmortemApi(undefined, {});
+    expect(resolved.ok).toBe(false);
   });
 
   it("errors when an explicit api has no model and no default", () => {

@@ -20,7 +20,13 @@ import {
   normalizeModelQuery,
   offeringModelMatchesQuery,
 } from "./model-identity";
-import { effortsForModel, modelIdsForAgent, modelNameForAgent } from "./models";
+import {
+  effortsForModel,
+  isOpenCodeFreeModelId,
+  modelIdsForAgent,
+  modelNameForAgent,
+} from "./models";
+import { listOpencodeCachedAgentModels } from "./opencode-variants";
 
 /** How a step asked to be bound before resolution. */
 export type ModelBindingRequest = {
@@ -369,6 +375,41 @@ function candidatesForClass(
     });
     for (const c of batch) pushUnique(out, seen, c);
   }
+  // For `free`, also append any newly-rotated live `opencode/*-free` models
+  // discovered from `opencode models --verbose` that are not yet in our static
+  // family registry, so `modelClass: "free"` stays runnable across rotations.
+  if (classId === "free") {
+    const liveFree = listOpencodeCachedAgentModels().filter((m) => isOpenCodeFreeModelId(m.id));
+    if (liveFree.length > 0) {
+      const instances = opts.onlyAgent
+        ? (() => {
+            const inst = resolveAgentInstance(opts.config, opts.onlyAgent, {
+              includeDisabled: opts.includeDisabled,
+            });
+            return inst && inst.provider === "opencode" ? [inst] : [];
+          })()
+        : instancesForProvider("opencode", opts.config, opts.includeDisabled);
+      const sorted = sortAgentsByPreference(instances, opts.preferAgent);
+      for (const model of liveFree) {
+        for (const inst of sorted) {
+          if (!opts.isReady(inst.id)) continue;
+          pushUnique(
+            out,
+            seen,
+            makeCandidate({
+              agent: inst.id,
+              provider: "opencode",
+              model: model.id,
+              config: opts.config,
+              modelClass: classId,
+              reference: inst.id === "opencode",
+              reason: "class",
+            }),
+          );
+        }
+      }
+    }
+  }
   return out;
 }
 
@@ -566,10 +607,38 @@ export function resolveModelBinding(
     };
   }
 
+  // Rotation guard: when OpenCode's live catalog is loaded, demote any
+  // `opencode/*-free` or `opencode-go/*-free` candidate that has rotated out
+  // of the live catalog behind candidates that are still live, so fallbacks
+  // and `modelClass: "free"` skip retired free models instead of failing with
+  // "Model not found".
+  const liveOpencode = listOpencodeCachedAgentModels();
+  const isRetiredOpencodeFree = (c: ResolvedModelCandidate, liveIds: ReadonlySet<string>) =>
+    c.provider === "opencode" &&
+    (isOpenCodeFreeModelId(c.model) ||
+      (c.model.startsWith("opencode-go/") && c.model.endsWith("-free"))) &&
+    !liveIds.has(c.model);
+  if (liveOpencode.length > 0 && ready.length > 1) {
+    const liveIds = new Set(liveOpencode.map((m) => m.id));
+    const liveCandidates = ready.filter((c) => !isRetiredOpencodeFree(c, liveIds));
+    if (liveCandidates.length > 0 && liveCandidates.length < ready.length) {
+      const retiredCandidates = ready.filter((c) => isRetiredOpencodeFree(c, liveIds));
+      ready.splice(0, ready.length, ...liveCandidates, ...retiredCandidates);
+    }
+  }
+
   // Prefer preferAgent among primary-tier candidates (never promote a fallback
-  // model ahead of the requested primary model).
+  // model ahead of the requested primary model). If all primary-tier OpenCode
+  // free candidates were retired and demoted above, don't pull a retired
+  // primary back ahead of a live fallback.
   if (preferAgent) {
-    const idx = ready.findIndex((c) => c.agent === preferAgent && primaryKeys.has(candidateKey(c)));
+    const liveIds = liveOpencode.length > 0 ? new Set(liveOpencode.map((m) => m.id)) : undefined;
+    const idx = ready.findIndex(
+      (c) =>
+        c.agent === preferAgent &&
+        primaryKeys.has(candidateKey(c)) &&
+        !(liveIds !== undefined && isRetiredOpencodeFree(c, liveIds)),
+    );
     if (idx > 0) {
       const [preferred] = ready.splice(idx, 1);
       if (preferred) ready.unshift(preferred);

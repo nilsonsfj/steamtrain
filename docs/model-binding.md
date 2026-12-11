@@ -72,8 +72,9 @@ set `effort` explicitly:
 | `deep-reviewer` | High-stakes code / design review | Opus 4.8, GPT-5.6 Sol, Fable 5, GPT-5.5, … | `high` → `xhigh` |
 | `reviewer` | PR and code review (frontier + value tier) | Opus 4.8, DeepSeek V4 Pro, Qwen 3.7 Max, … | `high` → `medium` |
 | `implementer` | Build, refactor, fix | Sonnet 5, Composer 2.5, GPT-5.5, GPT-5.3 Codex, … | (model default) |
-| `simple` | Triage, format, low-stakes chores | Haiku 4.5, MiMo free, Flash-Lite, GPT-5.6 Luna, … | (model default) |
-| `balanced` | General-purpose default | Sonnet 5, GPT-5.5, GPT-5.6 Terra, Composer 2.5, Gemini 3.6 Flash, … | (model default) |
+| `simple` | Triage, format, low-stakes chores | Haiku 5.5, GPT-6 Luna, Gemini 4 Hydrogen, MiMo/DeepSeek/Flint free, … | (model default) |
+| `balanced` | General-purpose default | Sonnet 5.5, GPT-6.2 Sol, GPT-6.1 Terra, Gemini 4 Neon, … | (model default) |
+| `free` | Zero-cost keyless models with cross-model failover | MiMo-V2.6-Flash Free, Nemotron 3.5 Super VL Free, Flint 1.1 Free, Muse Ember 1.1 Free, DeepSeek V4.1 Flash Free, … (plus any newly-rotated live `opencode/*-free` models) | (model default) |
 
 Override preferred families (and optionally `preferredEfforts`) in config:
 

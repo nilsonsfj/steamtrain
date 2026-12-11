@@ -122,11 +122,11 @@ walkthrough and a premium/balanced/budget model-tier table.
 Not every step needs a full coding agent. An `llm` step calls a model's HTTP API
 directly — cheaper, faster, no CLI to install. It works out of the box with
 `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, and ships with built-in **OpenRouter**
-and **OpenCode Zen** gateways — just set `"api": "openrouter"` (or point it at
-**any OpenAI-compatible endpoint**: a corporate gateway, Groq, a local Ollama).
-OpenCode Zen even runs its free models **keyless**, so you can try an `llm`
-workflow with no API key at all. Great for routing, triage, and synthesis glue
-between the heavyweight agent steps.
+(including `:free` models and `openrouter/free`) and **OpenCode Zen** gateways
+— just set `"api": "openrouter"` (or point it at **any OpenAI-compatible
+endpoint**: a corporate gateway, Groq, Google AI Studio, or a keyless local
+Ollama/vLLM server). Great for routing, triage, and synthesis glue between the
+heavyweight agent steps.
 
 ### Let agents edit safely, then merge back on purpose
 

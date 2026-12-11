@@ -149,13 +149,22 @@ export function isFailoverEligibleFailure(
      * `fallbackModels` after a hung provider (e.g. OpenCode DeepSeek free).
      */
     processTimedOut?: boolean;
+    /**
+     * Step runs under a `read-only` permission profile (no workspace writes
+     * allowed; post-run verification guards the tree). Read-only tool calls
+     * cause no worktree side effects, so capacity/transient failures remain
+     * safe to fail over onto the next candidate even after tool use.
+     */
+    readOnly?: boolean;
   },
 ): boolean {
   if (opts.cancelled) return false;
-  // Tool use normally blocks failover (possible side effects), but a timed-out
-  // process is already dead — continuing on the next candidate is safer than
-  // failing the whole step when the author declared fallbacks.
-  if (opts.sawToolUse && !policy.allowAfterToolUse && !opts.processTimedOut) return false;
+  // Tool use normally blocks failover (possible side effects), except when
+  // policy opts in, the process already timed out, or the step is `read-only`
+  // (read tools cause no worktree side effects).
+  if (opts.sawToolUse && !policy.allowAfterToolUse && !opts.processTimedOut && !opts.readOnly) {
+    return false;
+  }
 
   // Clean transport failures remain retryable regardless of failover config —
   // failover itself is gated separately by {@link shouldAdvanceFailover}.
@@ -167,8 +176,11 @@ export function isFailoverEligibleFailure(
   if (!failoverTriggerMatches(policy, opts.kind)) return false;
   if (opts.processTimedOut) return true;
   if (!opts.sawResult) {
-    // Errored without a result but not classicRetryable ⇒ tools blocked us
-    // above, or cancellation. Nothing left to do.
+    // Errored without a result after tool use: safe to fail over only when
+    // tool use is permitted (`readOnly` or `allowAfterToolUse`).
+    if (opts.readOnly || policy.allowAfterToolUse) {
+      return isCapacityFailure(opts.kind) ? policy.onCapacityResult : true;
+    }
     return false;
   }
   if (!isCapacityFailure(opts.kind)) return false;

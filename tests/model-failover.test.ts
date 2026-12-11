@@ -90,6 +90,39 @@ describe("failover eligibility", () => {
     ).toBe(true);
   });
 
+  it("allows quota and transient failover after tool use on read-only steps", () => {
+    expect(
+      isFailoverEligibleFailure(policy, {
+        kind: "quota",
+        cancelled: false,
+        sawResult: true,
+        sawToolUse: true,
+        classicRetryable: false,
+        readOnly: true,
+      }),
+    ).toBe(true);
+    expect(
+      isFailoverEligibleFailure(policy, {
+        kind: "quota",
+        cancelled: false,
+        sawResult: false,
+        sawToolUse: true,
+        classicRetryable: false,
+        readOnly: true,
+      }),
+    ).toBe(true);
+    expect(
+      isFailoverEligibleFailure(policy, {
+        kind: "permanent",
+        cancelled: false,
+        sawResult: true,
+        sawToolUse: true,
+        classicRetryable: false,
+        readOnly: true,
+      }),
+    ).toBe(false);
+  });
+
   it("allows process timeouts after tool use so fallbackModels can recover", () => {
     expect(
       isFailoverEligibleFailure(policy, {

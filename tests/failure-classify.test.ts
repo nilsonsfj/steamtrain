@@ -22,6 +22,11 @@ describe("classifyAgentFailure", () => {
     expect(
       classifyAgentFailure("Free usage exceeded, subscribe to Go [retrying in 18h 1m attempt #1]"),
     ).toBe("quota");
+    expect(
+      classifyAgentFailure(
+        "FreeUsageLimitError: Free usage limit reached. Free models work in OpenCode; subscribe to OpenCode Go to keep going",
+      ),
+    ).toBe("quota");
     expect(classifyAgentFailure("subscribe to Go to keep using free models")).toBe("quota");
   });
 

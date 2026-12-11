@@ -61,7 +61,6 @@ const BUILTIN_API_INSTANCES: readonly BuiltinApiInstance[] = [
     label: "OpenCode Zen",
     apiKeyEnv: "OPENCODE_API_KEY",
     baseUrl: "https://opencode.ai/zen/v1",
-    keyless: true,
   },
 ];
 

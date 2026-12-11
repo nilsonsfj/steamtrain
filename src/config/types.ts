@@ -34,7 +34,7 @@ export interface SteamtrainConfig {
   apis?: ApiInstanceConfig[];
   /**
    * Optional overrides for built-in model classes (`thinker`, `ultrathinker`,
-   * `implementer`, `reviewer`, `deep-reviewer`, `simple`, `balanced`).
+   * `implementer`, `reviewer`, `deep-reviewer`, `simple`, `balanced`, `free`).
    * Workflows may pin `modelClass` instead of a concrete model; resolution
    * walks each class's preferred family list.
    */
@@ -98,7 +98,8 @@ export type ModelClassesConfig = Partial<
     | "reviewer"
     | "deep-reviewer"
     | "simple"
-    | "balanced",
+    | "balanced"
+    | "free",
     ModelClassConfigOverride
   >
 >;
@@ -144,7 +145,7 @@ export interface ApiInstanceConfig {
   baseUrl?: string;
   /** Env var holding the API key. Defaults to `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` by provider. */
   apiKeyEnv?: string;
-  /** Endpoint serves models without a key (local server, opencode-zen free tier); a key is used if present. */
+  /** Endpoint serves models without a key (e.g. local Ollama / vLLM server); a key is used if present. */
   keyless?: boolean;
   /** Model used when a step referencing this instance omits `model`. */
   defaultModel?: string;
@@ -246,6 +247,7 @@ const modelClassesSchema = z
     "deep-reviewer": modelClassOverrideSchema.optional(),
     simple: modelClassOverrideSchema.optional(),
     balanced: modelClassOverrideSchema.optional(),
+    free: modelClassOverrideSchema.optional(),
   })
   .strict()
   .optional();

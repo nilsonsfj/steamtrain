@@ -1,10 +1,13 @@
 /** Static OpenCode effort heuristics when `opencode models --verbose` is unavailable. */
 
 const OPENAI_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
+const EXTENDED_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
 const ANTHROPIC_VARIANT_EFFORTS = ["high", "max"] as const;
 const GEMINI_EFFORTS = ["low", "high"] as const;
 const STANDARD_REASONING_EFFORTS = ["low", "medium", "high"] as const;
 const DEEPSEEK_V4_EFFORTS = ["low", "medium", "high", "max"] as const;
+const LOW_HIGH_MAX_EFFORTS = ["low", "high", "max"] as const;
+const NONE_HIGH_EFFORTS = ["none", "high"] as const;
 
 function parseOpencodeModel(model: string): { provider: string; id: string } | null {
   const slash = model.indexOf("/");
@@ -19,7 +22,24 @@ function effortsForOpencodeModelId(id: string): readonly string[] {
   if (id.startsWith("gpt-")) return OPENAI_REASONING_EFFORTS;
   if (id.startsWith("claude-")) return ANTHROPIC_VARIANT_EFFORTS;
   if (id.startsWith("gemini-")) return GEMINI_EFFORTS;
+  if (id === "deepseek-v4.1-flash-free" || id.startsWith("subq-savant-")) {
+    return LOW_HIGH_MAX_EFFORTS;
+  }
   if (id.includes("deepseek-v4")) return DEEPSEEK_V4_EFFORTS;
+  if (id.startsWith("nemotron-3.5-super")) return OPENAI_REASONING_EFFORTS;
+  if (id.startsWith("muse-ember-") || id.startsWith("seaglass-") || id.startsWith("tidepool-")) {
+    return EXTENDED_REASONING_EFFORTS;
+  }
+  if (id.startsWith("hy4-flash")) return NONE_HIGH_EFFORTS;
+  if (
+    id === "mimo-v2.6-flash-free" ||
+    id.startsWith("flint-") ||
+    id.startsWith("iceman") ||
+    id === "big-pickle" ||
+    id.startsWith("nemotron-3.5-lightning")
+  ) {
+    return [];
+  }
   if (
     id.includes("deepseek") ||
     id.startsWith("glm-") ||

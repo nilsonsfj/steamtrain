@@ -10,6 +10,10 @@ import {
   resolveEffortForBinding,
   resolveModelBinding,
 } from "../src/agents";
+import {
+  clearOpencodeVariantCacheForTests,
+  setOpencodeVariantCacheForTests,
+} from "../src/agents/opencode-variants";
 import { DEFAULT_CONFIG } from "../src/config/defaults";
 import type { WorkflowSpec } from "../src/workflow";
 import { resolveWorkflowBindings, validateWorkflow } from "../src/workflow";
@@ -618,5 +622,69 @@ describe("resolveWorkflowBindings", () => {
     const a = result.spec.phases[0]!.steps[0] as { agent: string };
     const b = result.spec.phases[1]!.steps[0] as { agent: string };
     expect(a.agent).toBe(b.agent);
+  });
+
+  it("resolves modelClass 'free' to live free models with cross-model failover", () => {
+    clearOpencodeVariantCacheForTests();
+    clearModelFamilyCacheForTests();
+    const result = resolveModelBinding(
+      { modelClass: "free" },
+      { config: DEFAULT_CONFIG, isReady: (agent) => agent === "opencode" },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.primary.agent).toBe("opencode");
+    expect(result.primary.model).toBe("opencode/mimo-v2.6-flash-free");
+    expect(result.primary.modelClass).toBe("free");
+    expect(result.candidates.length).toBeGreaterThanOrEqual(5);
+    // Keyless free class must never auto-expand onto keyed `opencode-go/` offerings.
+    expect(result.candidates.some((c) => c.model.startsWith("opencode-go/"))).toBe(false);
+  });
+
+  it("demotes retired opencode free models behind live fallbacks and discovers newly-rotated live free models", () => {
+    setOpencodeVariantCacheForTests(
+      new Map([
+        ["opencode/flint-v1.1-free", { name: "Flint 1.1 Free", efforts: [] }],
+        ["opencode/brand-new-2027-free", { name: "Brand New Free", efforts: [] }],
+      ]),
+    );
+    clearModelFamilyCacheForTests();
+    try {
+      // Explicit retired primary + live fallback: rotation guard promotes the live fallback.
+      const fallbackRes = resolveModelBinding(
+        {
+          agent: "opencode",
+          model: "opencode/deepseek-v4.1-flash-free",
+          fallbackModels: ["opencode/flint-v1.1-free"],
+        },
+        { config: DEFAULT_CONFIG, isReady: (agent) => agent === "opencode" },
+      );
+      expect(fallbackRes.ok).toBe(true);
+      if (fallbackRes.ok) {
+        expect(fallbackRes.primary.model).toBe("opencode/flint-v1.1-free");
+      }
+
+      // modelClass "free" picks live models first and appends newly-discovered live free ids.
+      const classRes = resolveModelBinding(
+        { modelClass: "free" },
+        { config: DEFAULT_CONFIG, isReady: (agent) => agent === "opencode" },
+      );
+      expect(classRes.ok).toBe(true);
+      if (classRes.ok) {
+        expect(classRes.primary.model).toBe("opencode/flint-v1.1-free");
+        expect(classRes.candidates.slice(0, 2).map((c) => c.model)).toEqual([
+          "opencode/flint-v1.1-free",
+          "opencode/brand-new-2027-free",
+        ]);
+      }
+
+      // Retired nemotron-3-ultra-free alias maps onto nemotron-3.5-super-vl-free.
+      expect(nativeModelForProvider("opencode", "nemotron-3-ultra-free")).toBe(
+        "opencode/nemotron-3.5-super-vl-free",
+      );
+    } finally {
+      clearOpencodeVariantCacheForTests();
+      clearModelFamilyCacheForTests();
+    }
   });
 });
