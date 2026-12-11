@@ -2879,7 +2879,18 @@ async function executeAgentStep(
       const isLastAttempt = attempt >= attemptBudget;
       if (result.ok || !attemptOutcome.retryable || ctx.signal?.aborted) break;
 
-      const hasNextCandidate = failoverIndex + 1 < failover.length;
+      const nextFailoverIndex = (() => {
+        for (let i = failoverIndex + 1; i < failover.length; i += 1) {
+          const candidate = failover[i]!;
+          const permCheck = planStepPermissions(
+            { ...activeStep, agent: candidate.agent, model: candidate.model },
+            ctx,
+          );
+          if (!permCheck.blockedReason) return i;
+        }
+        return -1;
+      })();
+      const hasNextCandidate = nextFailoverIndex !== -1;
       if (
         shouldFailFastWithoutCandidate(failoverPolicy, attemptOutcome.failureKind, hasNextCandidate)
       ) {
@@ -2904,13 +2915,14 @@ async function executeAgentStep(
       // same binding — provider outages and quota flakes often survive same-agent retries.
       let reason = result.error ?? "transient failure";
       let failoverMeta: StepRetryEvent["failover"];
-      if (advance && hasNextCandidate) {
+      if (advance && nextFailoverIndex !== -1) {
         const fromAgent = activeStep.agent ?? "unknown";
         const fromModel = activeStep.model ?? "unknown";
-        failoverIndex += 1;
+        failoverIndex = nextFailoverIndex;
         const next = failover[failoverIndex]!;
         const toEffort =
-          next.effort ?? effortForModelChange(next.agent, next.model, activeStep.effort);
+          next.effort ??
+          effortForModelChange(next.agent, next.model, activeStep.effort, ctx.deps.agentConfig);
         activeStep = {
           ...activeStep,
           agent: next.agent,
@@ -2963,7 +2975,7 @@ async function executeAgentStep(
       const question = parseAgentQuestion(result.output);
       if (question) {
         result = await continueAfterAgentQuestion(
-          step,
+          activeStep,
           ctx,
           hooks,
           stepId,
@@ -2977,7 +2989,7 @@ async function executeAgentStep(
     }
     if (outputSchema && result.ok) {
       const fixed = await enforceStructuredOutput(
-        step,
+        activeStep,
         ctx,
         hooks,
         stepId,
@@ -2992,7 +3004,9 @@ async function executeAgentStep(
     }
     // Record the resumed lineage on the result so cache replays can verify the
     // source still carries this session (see the staleness check in runSingleStep).
-    if (resume.sessionId !== undefined) result = { ...result, resumedSessionId: resume.sessionId };
+    if (resume.sessionId !== undefined && activeStep.agent === step.agent) {
+      result = { ...result, resumedSessionId: resume.sessionId };
+    }
     if (verifyWorkspace && !ctx.signal?.aborted) {
       result = await verifyReadOnlyWorkspace(result, {
         stepId,

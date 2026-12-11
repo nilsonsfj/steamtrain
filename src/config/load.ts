@@ -309,6 +309,7 @@ export function mergeConfig(
     loopMaxIterations: override.loopMaxIterations ?? base.loopMaxIterations,
     notify: override.notify ?? base.notify,
     modelFailover: override.modelFailover ?? base.modelFailover,
+    permissions: override.permissions ?? base.permissions,
   };
 
   const { workflows, warning } = mergeWorkflowMap({}, {}, override.workflows, "project");

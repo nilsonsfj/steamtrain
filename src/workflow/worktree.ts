@@ -204,7 +204,9 @@ class GitWorktreeManager implements AgentWorkspaceManager {
         request.signal,
       );
     } catch (err) {
-      await removeWorktreeBestEffort(repo.root, worktreeRoot, branch);
+      await withRepoWorktreeLock(repo.root, undefined, () =>
+        removeWorktreeBestEffort(repo.root, worktreeRoot, branch),
+      ).catch(() => {});
       throw err;
     }
 
@@ -692,6 +694,8 @@ export function runGit(
     });
     signal?.addEventListener("abort", onAbort, { once: true });
 
+    // Ignore EPIPE when git exits early before draining a large patch buffer.
+    child.stdin.on("error", () => {});
     if (input) child.stdin.end(input);
     else child.stdin.end();
   });

@@ -372,6 +372,13 @@ function validateStepResult(stepId: string, value: unknown): StepResult | undefi
         ? (r.worktree as StepResult["worktree"])
         : undefined,
     artifacts: Array.isArray(r.artifacts) ? r.artifacts : undefined,
+    exitCode: typeof r.exitCode === "number" ? r.exitCode : undefined,
+    permissions:
+      r.permissions && typeof r.permissions === "object"
+        ? (r.permissions as StepResult["permissions"])
+        : undefined,
+    questions: Array.isArray(r.questions) ? (r.questions as StepResult["questions"]) : undefined,
+    suppliedBy: typeof r.suppliedBy === "string" ? r.suppliedBy : undefined,
     api: typeof r.api === "string" ? r.api : undefined,
     model: typeof r.model === "string" ? r.model : undefined,
     gate,

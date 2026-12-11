@@ -269,6 +269,7 @@ export const configFileSchema = z
         kimi: nonEmptyString.optional(),
         cursor: nonEmptyString.optional(),
         antigravity: nonEmptyString.optional(),
+        grok: nonEmptyString.optional(),
       })
       .partial()
       .optional(),
