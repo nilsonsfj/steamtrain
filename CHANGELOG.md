@@ -4,6 +4,55 @@ Notable changes, newest first.
 
 ## Unreleased
 
+## 0.1.0-alpha.5 — 2026-12-11
+
+Changes since v0.1.0-alpha.4.
+
+### Added
+
+- **First-class `"free"` `modelClass` with live rotation resilience.** Steps
+  using `modelClass: "free"` resolve to live keyless OpenCode Zen free models
+  with an automatic cross-model failover chain, and dynamically discover any
+  newly-rotated `opencode/*-free` models present in the live catalog.
+- **OpenRouter free-tier postmortem default.** `resolvePostmortemApi` now
+  auto-selects `openrouter/free` when `OPENROUTER_API_KEY` is set.
+
+### Changed
+
+- **Refreshed Dec 2026 OpenCode Zen free-model catalog and bundled workflows.**
+  Replaced retired free models (`nemotron-3-ultra-free`,
+  `ling-3.0-flash-fin-free`, `fledge-alpha-free`, `longcat-2.5-preview-free`,
+  `space-bunny-free`, `muse-spark-*-contributor-free`) with all 12 active Zen
+  free models (`mimo-v2.6-flash-free`, `nemotron-3.5-super-vl-free`,
+  `nemotron-3.5-lightning-free`, `flint-v1.1-free`, `muse-ember-1.1-free`,
+  `deepseek-v4.1-flash-free`, `hy4-flash-free`, `subq-savant-1.4-free`,
+  `big-pickle`, `iceman-free`, `seaglass-alpha-free`, `tidepool-alpha-free`),
+  updated effort heuristics, and added explicit `fallbackModels` to every
+  hardcoded step in `bug-hunt` and `code-review`. Aliased retired
+  `nemotron-3-ultra-free` onto `opencode/nemotron-3.5-super-vl-free`.
+- **`opencode-zen` direct HTTP API now requires `OPENCODE_API_KEY`.** OpenCode
+  Zen rejects unauthenticated direct `/zen/v1/chat/completions` calls with `429
+  FreeUsageLimitError`; removed the stale `keyless: true` flag so `api-doctor`
+  reports readiness honestly (keyless free Zen models run via the `opencode`
+  CLI; `keyless: true` remains supported for local servers like Ollama/vLLM),
+  and fixed postmortem's `opencode-zen` model id to bare `big-pickle`.
+
+### Fixed
+
+- **Read-only step mid-flight failover.** Steps running under `permissions:
+  "read-only"` (`bug-hunt`, `code-review`, etc.) now safely fail over to
+  `fallbackModels` on quota/rate-limit/transient failures even after read tool
+  calls, instead of being blocked by the write-side-effect guard.
+- **Keyless free-family failover isolation.** Keyless `opencode/` free model
+  families no longer auto-discover keyed `opencode-go/` models that share a
+  display name, preventing failover from crossing onto an authenticated
+  provider.
+- **OpenCode free-tier quota classification and rotation fallback.** Classified
+  `FreeUsageLimitError` and `subscribe to OpenCode Go` as `"quota"` for instant
+  failover, demoted retired `opencode/*-free` candidates behind live fallbacks
+  when the live catalog is loaded, and guarded `defaultModelForAgent("opencode")`
+  to pick any live `opencode/*-free` model before falling back to paid models.
+
 ## 0.1.0-alpha.4 — 2026-12-11
 
 Changes since v0.1.0-alpha.3.
